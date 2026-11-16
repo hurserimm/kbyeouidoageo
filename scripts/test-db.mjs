@@ -1,0 +1,298 @@
+// 로컬 DB 로직 테스트 (Supabase 없이 실행)
+// PGlite(브라우저/Node용 Postgres)에 Supabase의 auth/storage 스키마를 흉내 낸 뒤
+// 마이그레이션을 적용하고 주문·재고·권한 규칙을 검증합니다.
+//   실행: npm run test:db
+import { PGlite } from '@electric-sql/pglite'
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto'
+import { readFileSync, readdirSync } from 'node:fs'
+import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import assert from 'node:assert/strict'
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+const db = new PGlite({ extensions: { pgcrypto } })
+
+const SUPABASE_STUB = `
+  create role anon nologin;
+  create role authenticated nologin;
+  grant usage on schema public to anon, authenticated;
+  -- Supabase 기본 권한 흉내 (마이그레이션이 이를 회수하는지 검증)
+  alter default privileges in schema public grant all on tables to anon, authenticated;
+  alter default privileges in schema public grant all on functions to anon, authenticated;
+  alter default privileges in schema public grant all on sequences to anon, authenticated;
+
+  create schema extensions;
+  grant usage on schema extensions to anon, authenticated;
+
+  create schema auth;
+  grant usage on schema auth to anon, authenticated;
+  create table auth.users (id uuid primary key);
+  create function auth.uid() returns uuid language sql stable as
+    $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  grant execute on function auth.uid() to anon, authenticated;
+
+  create schema storage;
+  grant usage on schema storage to anon, authenticated;
+  create table storage.buckets (id text primary key, name text, public boolean,
+                                file_size_limit bigint, allowed_mime_types text[]);
+  create table storage.objects (id uuid primary key default gen_random_uuid(),
+                                bucket_id text, name text);
+  alter table storage.objects enable row level security;
+  grant select, insert, update, delete on storage.objects to anon, authenticated;
+`
+
+let passed = 0
+async function test(name, fn) {
+  try {
+    await fn()
+    passed++
+    console.log(`  ✓ ${name}`)
+  } catch (e) {
+    console.error(`  ✗ ${name}`)
+    throw e
+  }
+}
+
+const ADMIN = '11111111-1111-1111-1111-111111111111'
+const TEACHER_NOT_ADMIN = '22222222-2222-2222-2222-222222222222'
+
+async function as(role, sub, sql, params) {
+  await db.exec(`set role ${role}; select set_config('request.jwt.claim.sub', '${sub ?? ''}', false);`)
+  try {
+    return await db.query(sql, params)
+  } finally {
+    await db.exec(`reset role; select set_config('request.jwt.claim.sub', '', false);`)
+  }
+}
+const anon = (sql, params) => as('anon', null, sql, params)
+const admin = (sql, params) => as('authenticated', ADMIN, sql, params)
+const teacher = (sql, params) => as('authenticated', TEACHER_NOT_ADMIN, sql, params)
+
+async function rejects(promise, pattern) {
+  try {
+    await promise
+  } catch (e) {
+    assert.match(String(e.message), pattern)
+    return e
+  }
+  assert.fail(`expected error ${pattern}`)
+}
+
+const uuid = () => crypto.randomUUID()
+const order = (product_id, quantity, opts = {}) =>
+  anon(`select public.place_order($1, $2, $3, $4, $5::jsonb, $6) as r`, [
+    opts.request_id ?? uuid(),
+    opts.class_name ?? '아거반',
+    opts.child_name ?? '김하늘',
+    opts.pin ?? '1234',
+    JSON.stringify(Array.isArray(product_id) ? product_id : [{ product_id, quantity }]),
+    opts.consent ?? true,
+  ]).then((r) => r.rows[0].r)
+
+async function product(name) {
+  const r = await db.query(`select * from public.products where name = $1`, [name])
+  return r.rows[0]
+}
+
+console.log('마이그레이션 적용')
+await db.exec(SUPABASE_STUB)
+for (const f of readdirSync(join(root, 'supabase/migrations')).sort()) {
+  await db.exec(readFileSync(join(root, 'supabase/migrations', f), 'utf8'))
+}
+await db.exec(readFileSync(join(root, 'supabase/seed.sql'), 'utf8'))
+await db.exec(`
+  insert into auth.users values ('${ADMIN}'), ('${TEACHER_NOT_ADMIN}');
+  insert into public.admin_profiles (user_id, display_name) values ('${ADMIN}', '테스트 교사');
+  update public.products set stock_total = 3, max_per_child = 2 where name = '반짝 스티커';
+  update public.products set stock_total = 1, max_per_child = 1 where name = '솔방울 친구';
+  insert into public.products (name, is_published, stock_total) values ('비공개 상품', false, 10);
+`)
+
+const sticker = await product('반짝 스티커')
+const pine = await product('솔방울 친구')
+const postcard = await product('우리 반 그림 엽서 세트')
+const hidden = await product('비공개 상품')
+
+console.log('\n[공개 조회 / 권한]')
+await test('보호자는 공개 상품만 조회', async () => {
+  const r = await anon(`select name from public.products`)
+  assert.ok(r.rows.length >= 6)
+  assert.ok(!r.rows.some((x) => x.name === '비공개 상품'))
+})
+await test('보호자는 주문/주문상품 테이블 조회 불가', async () => {
+  await rejects(anon(`select * from public.orders`), /permission denied/)
+  await rejects(anon(`select * from public.order_items`), /permission denied/)
+})
+await test('보호자는 상품 수정 불가', async () => {
+  await rejects(anon(`update public.products set stock_total = 999`), /permission denied/)
+})
+await test('보호자는 내부 함수 / 관리자 함수 호출 불가', async () => {
+  await rejects(anon(`select public._release_stock($1)`, [uuid()]), /permission denied/)
+  await rejects(anon(`select public.admin_set_order_status($1, 'cancelled')`, [uuid()]), /permission denied/)
+  await rejects(anon(`select public.admin_purge_personal_data('개인정보삭제')`), /permission denied/)
+})
+await test('관리자도 sold_count 직접 수정 불가', async () => {
+  await rejects(admin(`update public.products set sold_count = 0`), /permission denied/)
+})
+await test('관리자가 아닌 로그인 사용자는 주문 조회 0건 / 상품 수정 0건', async () => {
+  const r = await teacher(`select id from public.orders`)
+  assert.equal(r.rows.length, 0)
+  const u = await teacher(`update public.products set stock_total = 999 returning id`)
+  assert.equal(u.rows.length, 0)
+  await rejects(teacher(`select public.admin_set_order_status($1, 'cancelled')`, [uuid()]), /FORBIDDEN/)
+})
+
+console.log('\n[주문 생성]')
+let firstOrder
+const reqId = uuid()
+await test('주문 저장 및 재고 차감', async () => {
+  firstOrder = await order(sticker.id, 2, { request_id: reqId })
+  assert.match(firstOrder.order_no, /^BG-[A-Z2-9]{4}-[A-Z2-9]{4}$/)
+  assert.equal(firstOrder.items[0].quantity, 2)
+  assert.equal((await product('반짝 스티커')).sold_count, 2)
+})
+await test('같은 요청 재전송 시 중복 처리 안 됨', async () => {
+  const again = await order(sticker.id, 2, { request_id: reqId })
+  assert.equal(again.order_no, firstOrder.order_no)
+  assert.equal(again.duplicate, true)
+  assert.equal((await product('반짝 스티커')).sold_count, 2)
+  const cnt = await db.query(`select count(*)::int c from public.orders`)
+  assert.equal(cnt.rows[0].c, 1)
+})
+await test('동일 유아 구매 제한 (기존 주문 합산)', async () => {
+  await rejects(order(sticker.id, 1), /LIMIT_EXCEEDED/)
+})
+await test('이름 앞뒤/연속 공백, 대소문자 정규화 후에도 같은 유아로 인식', async () => {
+  await rejects(order(sticker.id, 1, { child_name: '  김하늘 ' }), /LIMIT_EXCEEDED/)
+})
+await test('동명이인(확인번호가 다름)은 별도 유아로 구분', async () => {
+  const r = await order(sticker.id, 1, { pin: '9999' })
+  assert.ok(r.order_no)
+  assert.equal((await product('반짝 스티커')).sold_count, 3)
+})
+await test('재고 초과 주문 거부 + 자동 품절', async () => {
+  const e = await rejects(order(sticker.id, 1, { child_name: '이바다' }), /OUT_OF_STOCK/)
+  assert.equal(e.detail, '반짝 스티커')
+  const p = await product('반짝 스티커')
+  assert.equal(p.stock_total - p.sold_count, 0)
+})
+await test('여러 상품 중 하나라도 실패하면 주문 전체 롤백', async () => {
+  const before = (await product('우리 반 그림 엽서 세트')).sold_count
+  const ordersBefore = (await db.query(`select count(*)::int c from public.orders`)).rows[0].c
+  await rejects(
+    order([
+      { product_id: postcard.id, quantity: 1 },
+      { product_id: sticker.id, quantity: 1 },
+    ], { child_name: '박구름' }),
+    /OUT_OF_STOCK/,
+  )
+  assert.equal((await product('우리 반 그림 엽서 세트')).sold_count, before)
+  const ordersAfter = (await db.query(`select count(*)::int c from public.orders`)).rows[0].c
+  assert.equal(ordersAfter, ordersBefore)
+})
+await test('비공개 상품 주문 불가', async () => {
+  await rejects(order(hidden.id, 1, { child_name: '최별' }), /PRODUCT_UNAVAILABLE/)
+})
+await test('입력 검증 (동의, 학급, 확인번호, 수량)', async () => {
+  await rejects(order(postcard.id, 1, { consent: false }), /CONSENT_REQUIRED/)
+  await rejects(order(postcard.id, 1, { class_name: '없는반' }), /INVALID_CLASS/)
+  await rejects(order(postcard.id, 1, { pin: '12a4' }), /INVALID_PIN/)
+  await rejects(order(postcard.id, 0), /INVALID_QUANTITY/)
+  await rejects(order(postcard.id, 1, { child_name: '   ' }), /INVALID_NAME/)
+  await rejects(order([]), /EMPTY_CART/)
+})
+
+console.log('\n[조회 / 취소]')
+await test('주문번호 + 확인번호로만 조회 가능', async () => {
+  const ok = await anon(`select public.lookup_order($1, $2) r`, [firstOrder.order_no.toLowerCase(), '1234'])
+  assert.equal(ok.rows[0].r.order_no, firstOrder.order_no)
+  const bad = await anon(`select public.lookup_order($1, $2) r`, [firstOrder.order_no, '0000'])
+  assert.equal(bad.rows[0].r.error, 'ORDER_NOT_FOUND')
+  const none = await anon(`select public.lookup_order($1, $2) r`, ['BG-XXXX-XXXX', '1234'])
+  assert.equal(none.rows[0].r.error, 'ORDER_NOT_FOUND')
+})
+await test('보호자 취소 시 재고 복구', async () => {
+  const r = await anon(`select public.cancel_order($1, $2) r`, [firstOrder.order_no, '1234'])
+  assert.equal(r.rows[0].r.status, 'cancelled')
+  assert.equal((await product('반짝 스티커')).sold_count, 1)
+})
+await test('이미 취소된 주문은 다시 취소 불가 (재고 이중 복구 방지)', async () => {
+  const r = await anon(`select public.cancel_order($1, $2) r`, [firstOrder.order_no, '1234'])
+  assert.equal(r.rows[0].r.error, 'CANNOT_CANCEL')
+  assert.equal((await product('반짝 스티커')).sold_count, 1)
+})
+await test('취소 후 같은 유아가 다시 주문 가능 (취소분은 제한에서 제외)', async () => {
+  const r = await order(sticker.id, 2)
+  assert.ok(r.order_no)
+})
+await test('확인번호 10회 틀리면 조회 잠금', async () => {
+  const o = await order(postcard.id, 1, { child_name: '정해님', pin: '5555' })
+  for (let i = 0; i < 10; i++) {
+    await anon(`select public.lookup_order($1, $2) r`, [o.order_no, '0000'])
+  }
+  await rejects(anon(`select public.lookup_order($1, $2) r`, [o.order_no, '5555']), /LOOKUP_LOCKED/)
+})
+
+console.log('\n[관리자]')
+await test('관리자는 전체 주문 조회 가능, pin_hash 는 조회 불가', async () => {
+  const r = await admin(`select order_no, child_name, class_name from public.orders`)
+  assert.ok(r.rows.length >= 3)
+  await rejects(admin(`select pin_hash from public.orders`), /permission denied/)
+})
+let pineOrder
+await test('관리자 취소 → 재고 복구, 취소 해제 → 재고 재차감', async () => {
+  pineOrder = await order(pine.id, 1, { child_name: '한솔' })
+  assert.equal((await product('솔방울 친구')).sold_count, 1)
+  const id = (await db.query(`select id from public.orders where order_no = $1`, [pineOrder.order_no])).rows[0].id
+  await admin(`select public.admin_set_order_status($1, 'cancelled')`, [id])
+  assert.equal((await product('솔방울 친구')).sold_count, 0)
+  await admin(`select public.admin_set_order_status($1, 'ready')`, [id])
+  assert.equal((await product('솔방울 친구')).sold_count, 1)
+  await admin(`select public.admin_set_order_status($1, 'completed')`, [id])
+  assert.equal((await product('솔방울 친구')).sold_count, 1)
+})
+await test('수령완료 주문은 보호자가 취소 불가', async () => {
+  const r = await anon(`select public.cancel_order($1, '1234') r`, [pineOrder.order_no])
+  assert.equal(r.rows[0].r.error, 'CANNOT_CANCEL')
+})
+await test('판매량보다 적게 재고를 줄일 수 없음', async () => {
+  await rejects(admin(`update public.products set stock_total = 0 where id = $1`, [pine.id]), /products_not_oversold/)
+})
+await test('주문이 있는 상품은 삭제 불가 (비공개 처리 유도)', async () => {
+  await rejects(admin(`delete from public.products where id = $1`, [pine.id]), /foreign key/)
+})
+await test('개인정보 일괄 삭제 (확인 문구 필요, 집계는 유지)', async () => {
+  await rejects(admin(`select public.admin_purge_personal_data('삭제')`), /CONFIRM_REQUIRED/)
+  const before = (await db.query(`select sum(quantity)::int s from public.order_items`)).rows[0].s
+  const r = await admin(`select public.admin_purge_personal_data('개인정보삭제') n`)
+  assert.ok(r.rows[0].n >= 3)
+  const left = await db.query(`select count(*)::int c from public.orders where child_name is not null or pin_hash is not null`)
+  assert.equal(left.rows[0].c, 0)
+  assert.equal((await db.query(`select sum(quantity)::int s from public.order_items`)).rows[0].s, before)
+  const lk = await anon(`select public.lookup_order($1, '1234') r`, [firstOrder.order_no])
+  assert.equal(lk.rows[0].r.error, 'ORDER_NOT_FOUND')
+})
+
+console.log('\n[놀이기록 / 사진 보호]')
+await test('공개 기록만 보이고, 비공개 기록 사진은 접근 불가', async () => {
+  await admin(`insert into public.play_records (title, cover_image, images, is_published)
+               values ('공개 기록', 'pub/a.jpg', '{pub/b.jpg}', true),
+                      ('비공개 기록', 'priv/a.jpg', '{priv/b.jpg}', false)`)
+  await db.exec(`insert into storage.objects (bucket_id, name) values
+    ('play-records', 'pub/a.jpg'), ('play-records', 'pub/b.jpg'),
+    ('play-records', 'priv/a.jpg'), ('play-records', 'priv/b.jpg')`)
+  const recs = await anon(`select title from public.play_records`)
+  assert.deepEqual(recs.rows.map((r) => r.title), ['공개 기록'])
+  const objs = await anon(`select name from storage.objects order by name`)
+  assert.deepEqual(objs.rows.map((r) => r.name), ['pub/a.jpg', 'pub/b.jpg'])
+  const adminObjs = await admin(`select name from storage.objects`)
+  assert.equal(adminObjs.rows.length, 4)
+})
+await test('보호자/일반 로그인 사용자는 놀이기록 작성 불가', async () => {
+  await rejects(anon(`insert into public.play_records (title) values ('x')`), /permission denied/)
+  await rejects(teacher(`insert into public.play_records (title) values ('x')`), /row-level security/)
+  await rejects(anon(`insert into storage.objects (bucket_id, name) values ('play-records', 'x.jpg')`), /row-level security/)
+})
+
+console.log(`\n모든 테스트 통과 (${passed}개)`)
+await db.close()

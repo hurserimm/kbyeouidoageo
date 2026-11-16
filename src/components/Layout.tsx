@@ -1,0 +1,121 @@
+import { useEffect, useRef } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { useCart } from '../lib/cart'
+import { EVENT, IS_DEMO, PLAY_RECORDS_PATH } from '../lib/config'
+import { cx } from '../lib/format'
+import { BagIcon } from './Icons'
+import { LogoMark, Wordmark } from './Logo'
+
+export function DemoBanner() {
+  if (!IS_DEMO) return null
+  return (
+    <div className="bg-ink px-4 py-2 text-center text-xs font-semibold text-sun sm:text-sm" role="status">
+      데모 모드 · 서버(Supabase)가 연결되지 않아 주문이 실제로 저장되지 않습니다
+    </div>
+  )
+}
+
+function Header() {
+  const { count } = useCart()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const clicks = useRef<number[]>([])
+
+  // 홈 화면에서 작은 로고를 연속 3번 누르면 숨겨진 놀이기록으로 이동
+  const onLogoClick = (e: React.MouseEvent) => {
+    if (location.pathname !== '/') return
+    const now = Date.now()
+    clicks.current = [...clicks.current.filter((t) => now - t < 900), now]
+    if (clicks.current.length >= 3) {
+      e.preventDefault()
+      clicks.current = []
+      navigate(PLAY_RECORDS_PATH)
+    }
+  }
+
+  const nav = ({ isActive }: { isActive: boolean }) =>
+    cx(
+      'rounded-full px-3 py-2 text-sm font-extrabold tracking-wide transition sm:px-4',
+      isActive ? 'bg-ink text-white' : 'hover:bg-cream-deep',
+    )
+
+  return (
+    <header className="sticky top-0 z-30 border-b border-line bg-cream/90 backdrop-blur">
+      <div className="container-page flex h-16 items-center justify-between gap-2 sm:h-20">
+        <Link to="/" onClick={onLogoClick} className="flex items-center gap-2 select-none" aria-label="홈으로">
+          <LogoMark className="h-8 w-8 sm:h-9 sm:w-9" />
+          <Wordmark />
+        </Link>
+        <nav className="flex items-center gap-1" aria-label="주요 메뉴">
+          <NavLink to="/market" className={nav}>
+            MARKET
+          </NavLink>
+          <NavLink to="/about" className={nav}>
+            ABOUT
+          </NavLink>
+          <NavLink
+            to="/cart"
+            className={({ isActive }) =>
+              cx('relative ml-1 flex h-11 w-11 items-center justify-center rounded-full transition', isActive ? 'bg-ink text-white' : 'hover:bg-cream-deep')
+            }
+            aria-label={`장바구니 (${count}개)`}
+          >
+            <BagIcon />
+            {count > 0 && (
+              <span key={count} className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 animate-pop items-center justify-center rounded-full bg-berry px-1 text-[11px] font-bold text-white">
+                {count > 99 ? '99+' : count}
+              </span>
+            )}
+          </NavLink>
+        </nav>
+      </div>
+    </header>
+  )
+}
+
+function Footer() {
+  return (
+    <footer className="mt-24 border-t border-line bg-cream-deep/60">
+      <div className="container-page grid gap-8 py-12 text-sm text-ink-soft sm:grid-cols-3">
+        <div>
+          <p className="font-display text-2xl text-ink">{EVENT.name}</p>
+          <p className="mt-2">{EVENT.hosts}이 함께 준비했어요.</p>
+          <p>{EVENT.dates}</p>
+        </div>
+        <div className="flex flex-col gap-2">
+          <Link to="/market" className="hover:text-ink">상품 보기</Link>
+          <Link to="/order/lookup" className="hover:text-ink">주문 조회 · 취소</Link>
+          <Link to="/privacy" className="hover:text-ink">개인정보 수집·이용 안내</Link>
+        </div>
+        <div className="flex flex-col gap-2 sm:items-end">
+          <p>모든 상품은 0원이며 실제 결제는 없습니다.</p>
+          <Link to="/admin" className="text-xs text-ink-mute hover:text-ink">교사용</Link>
+        </div>
+      </div>
+    </footer>
+  )
+}
+
+function ScrollToTop() {
+  const { pathname } = useLocation()
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
+  }, [pathname])
+  return null
+}
+
+export function Layout() {
+  return (
+    <div className="flex min-h-dvh flex-col">
+      <ScrollToTop />
+      <DemoBanner />
+      <Header />
+      <main className="flex-1">
+        <Outlet />
+      </main>
+      <Footer />
+    </div>
+  )
+}
+
+export { ScrollToTop }
