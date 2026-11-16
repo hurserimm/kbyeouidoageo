@@ -9,7 +9,8 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test:db": "node scripts/test-db.mjs",
-    "test:live": "node --env-file=.env.local scripts/test-live.mjs"
+    "test:live": "node --env-file=.env.local scripts/test-live.mjs",
+    "test:connection": "node --env-file-if-exists=.env.local scripts/test-connection.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",
