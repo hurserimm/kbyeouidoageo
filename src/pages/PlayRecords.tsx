@@ -5,6 +5,7 @@ import { dateOnly } from '../lib/format'
 import { useSignedUrls } from '../lib/images'
 import type { PlayRecord } from '../lib/types'
 import { useAsync } from '../lib/useAsync'
+import { useSite } from '../lib/site'
 import { ArrowLeft, XIcon } from '../components/Icons'
 import { Empty, ErrorBox, Loading } from '../components/States'
 
@@ -74,6 +75,7 @@ function Exhibit({ record, urls, index, onOpen }: { record: PlayRecord; urls: Re
 }
 
 export default function PlayRecords() {
+  const { settings } = useSite()
   const { data, loading, error, reload } = useAsync(fetchPlayRecords)
   const [lightbox, setLightbox] = useState<string | null>(null)
 
@@ -90,12 +92,12 @@ export default function PlayRecords() {
     meta.content = 'noindex, nofollow'
     document.head.appendChild(meta)
     const prev = document.title
-    document.title = '아거반 놀이기록'
+    document.title = settings.recordsTitle
     return () => {
       meta.remove()
       document.title = prev
     }
-  }, [])
+  }, [settings.recordsTitle])
 
   useEffect(() => {
     if (!lightbox) return
@@ -112,8 +114,8 @@ export default function PlayRecords() {
             <ArrowLeft className="h-4 w-4" /> 상점으로
           </Link>
           <p className="mt-8 text-sm font-extrabold tracking-[0.3em] text-sun">SECRET GALLERY</p>
-          <h1 className="mt-2 font-display text-5xl leading-tight sm:text-7xl">아거반 놀이기록</h1>
-          <p className="mt-4 max-w-xl text-white/70">보고사고전시회를 준비하며 아이들이 놀고, 묻고, 만들어 온 시간을 모았어요.</p>
+          <h1 className="mt-2 font-display text-5xl leading-tight sm:text-7xl">{settings.recordsTitle}</h1>
+          <p className="mt-4 max-w-xl whitespace-pre-line text-white/70">{settings.recordsDescription}</p>
           {data && data.length > 1 && (
             <nav className="mt-8 flex flex-wrap gap-2" aria-label="기록 목차">
               {data.map((r, i) => (

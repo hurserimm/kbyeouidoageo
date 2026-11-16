@@ -23,6 +23,7 @@ const AdminCategories = lazy(() => import('./pages/admin/AdminCategories'))
 const AdminRecords = lazy(() => import('./pages/admin/AdminRecords'))
 const AdminRecordEdit = lazy(() => import('./pages/admin/AdminRecordEdit'))
 const AdminPrivacy = lazy(() => import('./pages/admin/AdminPrivacy'))
+const AdminSettings = lazy(() => import('./pages/admin/AdminSettings'))
 
 function NotFound() {
   return (
@@ -61,6 +62,7 @@ export default function App() {
           <Route path="records" element={<AdminRecords />} />
           <Route path="records/new" element={<AdminRecordEdit />} />
           <Route path="records/:id" element={<AdminRecordEdit key="edit" />} />
+          <Route path="settings" element={<AdminSettings />} />
           <Route path="privacy" element={<AdminPrivacy />} />
         </Route>
       </Routes>

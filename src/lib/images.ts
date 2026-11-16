@@ -4,13 +4,19 @@ import { uuid } from './format'
 
 export const PRODUCT_BUCKET = 'product-images'
 export const RECORD_BUCKET = 'play-records'
+export const SITE_BUCKET = 'site-assets'
 
-/** 상품 사진(공개 버킷) URL */
-export function productImageUrl(path: string): string {
+function publicUrl(bucket: string, path: string): string {
   if (/^(https?:|data:|blob:|\/)/.test(path)) return path
   if (!supabase) return ''
-  return supabase.storage.from(PRODUCT_BUCKET).getPublicUrl(path).data.publicUrl
+  return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl
 }
+
+/** 상품 사진(공개 버킷) URL */
+export const productImageUrl = (path: string) => publicUrl(PRODUCT_BUCKET, path)
+
+/** 사이트 이미지(대표 이미지 · 로고 · 품절 이미지) URL */
+export const siteImageUrl = (path: string) => publicUrl(SITE_BUCKET, path)
 
 /**
  * 놀이기록 사진(비공개 버킷) 서명 URL.
@@ -45,7 +51,7 @@ export function useSignedUrls(paths: string[]): Record<string, string> {
 }
 
 /**
- * 업로드 전 이미지 축소 + JPEG 재인코딩.
+ * 업로드 전 이미지 축소 + 재인코딩 (사진은 JPEG, 투명 배경 PNG/WebP 는 PNG 로 유지).
  * 사진의 위치정보(EXIF GPS 등)가 함께 제거됩니다.
  */
 export async function prepareImage(file: File, maxSize = 1600): Promise<Blob> {
@@ -60,19 +66,22 @@ export async function prepareImage(file: File, maxSize = 1600): Promise<Blob> {
   canvas.height = h
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('이미지를 처리할 수 없어요.')
-  ctx.fillStyle = '#fff'
-  ctx.fillRect(0, 0, w, h)
+  const keepAlpha = file.type === 'image/png' || file.type === 'image/webp'
+  if (!keepAlpha) {
+    ctx.fillStyle = '#fff'
+    ctx.fillRect(0, 0, w, h)
+  }
   ctx.drawImage(bitmap, 0, 0, w, h)
   bitmap.close()
   return new Promise((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('이미지 변환 실패'))), 'image/jpeg', 0.85),
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('이미지 변환 실패'))), keepAlpha ? 'image/png' : 'image/jpeg', 0.85),
   )
 }
 
 export async function uploadImage(bucket: string, folder: string, file: File): Promise<string> {
   if (!supabase) throw new Error('Supabase 연결이 필요해요.')
   const blob = await prepareImage(file)
-  const ext = blob.type === 'image/gif' ? 'gif' : 'jpg'
+  const ext = blob.type === 'image/gif' ? 'gif' : blob.type === 'image/png' ? 'png' : 'jpg'
   const path = `${folder}/${uuid()}.${ext}`
   const { error } = await supabase.storage.from(bucket).upload(path, blob, {
     contentType: blob.type,

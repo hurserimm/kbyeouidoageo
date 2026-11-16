@@ -1,10 +1,12 @@
 import { Link, useLocation } from 'react-router-dom'
 import type { OrderSummary } from '../lib/types'
+import { useSite } from '../lib/site'
 import { Check } from '../components/Icons'
 import { OrderSummaryView } from '../components/OrderSummaryView'
 import { Alert, Empty } from '../components/States'
 
 export default function OrderComplete() {
+  const { settings } = useSite()
   const order = (useLocation().state as { order?: OrderSummary } | null)?.order
 
   if (!order)
@@ -23,9 +25,9 @@ export default function OrderComplete() {
         <div className="mx-auto flex h-16 w-16 animate-pop items-center justify-center rounded-full bg-sun">
           <Check className="h-8 w-8" />
         </div>
-        <h1 className="section-title mt-5">{order.demo ? '데모 주문이 완료됐어요' : '주문이 접수됐어요!'}</h1>
-        <p className="mt-2 text-ink-soft">
-          {order.demo ? '데모 모드라 이 주문은 저장되지 않았어요.' : '행사 기간에 아이 반에서 상품을 전해 드릴게요.'}
+        <h1 className="section-title mt-5">{order.demo ? '데모 주문이 완료됐어요' : settings.orderCompleteTitle}</h1>
+        <p className="mt-2 whitespace-pre-line text-ink-soft">
+          {order.demo ? '데모 모드라 이 주문은 저장되지 않았어요.' : settings.orderCompleteMessage}
         </p>
       </div>
 

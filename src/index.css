@@ -1,5 +1,21 @@
 @import 'tailwindcss';
 
+@font-face {
+  font-family: 'OngleipParkDahyeon';
+  src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/2411-3@1.0/Ownglyph_ParkDaHyun.woff2') format('woff2');
+  font-weight: normal;
+  font-display: swap;
+  /* 손글씨체가 같은 크기에서 작게 보여 기본 글꼴과 비슷한 크기로 보정 */
+  size-adjust: 115%;
+}
+
+/* 관리자 화면은 표 · 작은 글씨가 많아 항상 읽기 쉬운 기본 글꼴 사용 */
+.admin-plain-font,
+.admin-plain-font * {
+  font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR',
+    'Malgun Gothic', sans-serif;
+}
+
 @theme {
   --color-sun: #ffcf3f;
   --color-sun-deep: #ffc71d;
@@ -13,9 +29,9 @@
   --color-berry: #fe5356;
   --color-leaf: #36b37e;
 
-  --font-sans: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo',
+  --font-sans: 'OngleipParkDahyeon', 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo',
     'Noto Sans KR', 'Malgun Gothic', sans-serif;
-  --font-display: 'Jua', 'Pretendard Variable', sans-serif;
+  --font-display: 'OngleipParkDahyeon', 'Pretendard Variable', sans-serif;
 
   --animate-rise: rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
   --animate-pop: pop 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;

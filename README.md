@@ -21,6 +21,7 @@ src/pages/admin/       관리자 (/admin)
 | `/order/lookup` | 주문번호 + 보호자 확인번호로 조회·취소 |
 | `/agb-play-records` | 숨겨진 아거반 놀이기록 (홈 로고 3번 연속 클릭) |
 | `/admin` | 교사 관리자 (Supabase Auth 로그인 + DB 관리자 권한) |
+| `/admin/settings` | 사이트 설정: 모든 화면 문구 · 대표 이미지 · 로고 · 품절 이미지 · 색상 · 글꼴 |
 
 ## 실행
 
@@ -36,7 +37,9 @@ npm run build
 ## Supabase 연결 방법
 
 1. [supabase.com](https://supabase.com)에서 새 프로젝트를 만듭니다. (Region: Northeast Asia (Seoul) 권장)
-2. **SQL Editor → New query**에 `supabase/migrations/20261116000000_init.sql` 전체를 붙여 넣고 **Run**을 누릅니다.
+2. **SQL Editor → New query**에 `supabase/migrations/` 폴더의 SQL 파일을 **이름 순서대로** 하나씩 붙여 넣고 **Run**을 누릅니다.
+   - `20261116000000_init.sql` (상품 · 주문 · 놀이기록)
+   - `20261117000000_site_settings.sql` (사이트 설정 · 사이트 이미지)
    - (선택) 예시 상품이 필요하면 `supabase/seed.sql`도 같은 방법으로 실행합니다.
 3. **교사 계정 만들기**: Authentication → Users → **Add user → Create new user**
    - 이메일과 비밀번호를 입력하고 *Auto Confirm User*를 체크합니다.

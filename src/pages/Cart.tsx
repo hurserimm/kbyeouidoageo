@@ -5,6 +5,7 @@ import { useCart } from '../lib/cart'
 import { won } from '../lib/format'
 import { buildRows } from '../lib/cartRows'
 import { useAsync } from '../lib/useAsync'
+import { useSite } from '../lib/site'
 import { XIcon } from '../components/Icons'
 import { ProductImage } from '../components/ProductImage'
 import { QuantityStepper } from '../components/QuantityStepper'
@@ -12,6 +13,7 @@ import { Empty, ErrorBox, Loading } from '../components/States'
 
 export default function Cart() {
   const cart = useCart()
+  const { settings } = useSite()
   const navigate = useNavigate()
   const { data: products, loading, error, reload } = useAsync(fetchProducts)
 
@@ -77,7 +79,7 @@ export default function Cart() {
                         label={`${r.product.name} 수량`}
                       />
                     ) : (
-                      <span className="badge bg-berry text-white">SOLD OUT</span>
+                      <span className="badge bg-berry text-white">{settings.soldOutLabel}</span>
                     )}
                     {r.problem && (
                       <span className="text-sm font-bold text-berry">

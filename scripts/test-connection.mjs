@@ -56,6 +56,12 @@ for (const t of ['categories', 'products', 'play_records']) {
   } else ok(`${t} 테이블 (보이는 공개 행 ${data.length}개)`)
 }
 {
+  const { data, error } = await sb.from('site_settings').select('id').eq('id', 'site')
+  if (error) fail(`site_settings 테이블 조회 실패: ${error.message}`, 'SQL Editor 에서 supabase/migrations/20261117000000_site_settings.sql 을 실행했는지 확인하세요.')
+  else if (data.length !== 1) fail('사이트 설정 기본 행이 없습니다.', '20261117000000_site_settings.sql 을 다시 실행하세요.')
+  else ok('site_settings 테이블 (사이트 설정)')
+}
+{
   const { data, error } = await sb.rpc('lookup_order', { p_order_no: 'BG-TEST-TEST', p_pin: '0000' })
   if (error) fail(`주문 함수(lookup_order) 호출 실패: ${error.message}`, missingHint)
   else if (data?.error === 'ORDER_NOT_FOUND') ok('주문 함수(place_order / lookup_order / cancel_order) 설치됨')

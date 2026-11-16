@@ -26,7 +26,7 @@ function useSession() {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-cream px-4 py-10">
+    <div className="admin-plain-font flex min-h-dvh items-center justify-center bg-cream px-4 py-10">
       <div className="w-full max-w-md">{children}</div>
     </div>
   )
@@ -85,6 +85,7 @@ const TABS = [
   ['/admin/products', '상품', false],
   ['/admin/categories', '카테고리', false],
   ['/admin/records', '놀이기록', false],
+  ['/admin/settings', '사이트 설정', false],
   ['/admin/privacy', '개인정보', false],
 ] as const
 
@@ -145,7 +146,7 @@ export default function AdminLayout() {
     )
 
   return (
-    <div className="min-h-dvh bg-[#faf7ee]">
+    <div className="admin-plain-font min-h-dvh bg-[#faf7ee]">
       <ScrollToTop />
       <header className="sticky top-0 z-30 border-b border-line bg-white">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4">

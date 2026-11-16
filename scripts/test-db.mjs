@@ -294,5 +294,28 @@ await test('보호자/일반 로그인 사용자는 놀이기록 작성 불가',
   await rejects(anon(`insert into storage.objects (bucket_id, name) values ('play-records', 'x.jpg')`), /row-level security/)
 })
 
+console.log('\n[사이트 설정]')
+await test('누구나 사이트 설정을 읽을 수 있음', async () => {
+  const r = await anon(`select data from public.site_settings where id = 'site'`)
+  assert.equal(r.rows.length, 1)
+})
+await test('보호자 / 관리자 아닌 교사는 사이트 설정 수정 불가', async () => {
+  await rejects(anon(`update public.site_settings set data = '{"eventName":"해킹"}'`), /permission denied/)
+  const t = await teacher(`update public.site_settings set data = '{"eventName":"해킹"}' returning id`)
+  assert.equal(t.rows.length, 0)
+  await rejects(anon(`insert into public.site_settings (id) values ('x')`), /permission denied/)
+})
+await test('관리자는 사이트 설정 수정 가능, 두 번째 행은 만들 수 없음', async () => {
+  const r = await admin(`update public.site_settings set data = '{"eventName":"새 이름"}' where id = 'site' returning data`)
+  assert.equal(r.rows[0].data.eventName, '새 이름')
+  await rejects(db.query(`insert into public.site_settings (id) values ('other')`), /check constraint/)
+})
+await test('사이트 이미지는 관리자만 올릴 수 있음', async () => {
+  await rejects(anon(`insert into storage.objects (bucket_id, name) values ('site-assets', 'site/x.png')`), /row-level security/)
+  await rejects(teacher(`insert into storage.objects (bucket_id, name) values ('site-assets', 'site/x.png')`), /row-level security/)
+  const r = await admin(`insert into storage.objects (bucket_id, name) values ('site-assets', 'site/logo.png') returning name`)
+  assert.equal(r.rows.length, 1)
+})
+
 console.log(`\n모든 테스트 통과 (${passed}개)`)
 await db.close()

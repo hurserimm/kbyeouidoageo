@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useCart } from '../lib/cart'
-import { EVENT, IS_DEMO, PLAY_RECORDS_PATH } from '../lib/config'
+import { IS_DEMO, PLAY_RECORDS_PATH } from '../lib/config'
+import { useSite } from '../lib/site'
 import { cx } from '../lib/format'
 import { BagIcon } from './Icons'
-import { LogoMark, Wordmark } from './Logo'
+import { SiteLogo, Wordmark } from './Logo'
 
 export function DemoBanner() {
   if (!IS_DEMO) return null
@@ -43,7 +44,7 @@ function Header() {
     <header className="sticky top-0 z-30 border-b border-line bg-cream/90 backdrop-blur">
       <div className="container-page flex h-16 items-center justify-between gap-2 sm:h-20">
         <Link to="/" onClick={onLogoClick} className="flex items-center gap-2 select-none" aria-label="홈으로">
-          <LogoMark className="h-8 w-8 sm:h-9 sm:w-9" />
+          <SiteLogo className="h-8 w-8 shrink-0 sm:h-9 sm:w-9" />
           <Wordmark />
         </Link>
         <nav className="flex items-center gap-1" aria-label="주요 메뉴">
@@ -74,13 +75,14 @@ function Header() {
 }
 
 function Footer() {
+  const { settings } = useSite()
   return (
     <footer className="mt-24 border-t border-line bg-cream-deep/60">
       <div className="container-page grid gap-8 py-12 text-sm text-ink-soft sm:grid-cols-3">
         <div>
-          <p className="font-display text-2xl text-ink">{EVENT.name}</p>
-          <p className="mt-2">{EVENT.hosts}이 함께 준비했어요.</p>
-          <p>{EVENT.dates}</p>
+          <p className="font-display text-2xl text-ink">{settings.eventName}</p>
+          <p className="mt-2">{settings.footerTagline}</p>
+          <p>{settings.dates}</p>
         </div>
         <div className="flex flex-col gap-2">
           <Link to="/market" className="hover:text-ink">상품 보기</Link>
@@ -88,7 +90,7 @@ function Footer() {
           <Link to="/privacy" className="hover:text-ink">개인정보 수집·이용 안내</Link>
         </div>
         <div className="flex flex-col gap-2 sm:items-end">
-          <p>모든 상품은 0원이며 실제 결제는 없습니다.</p>
+          <p>{settings.footerNote}</p>
           <Link to="/admin" className="text-xs text-ink-mute hover:text-ink">교사용</Link>
         </div>
       </div>

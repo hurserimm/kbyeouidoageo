@@ -4,10 +4,12 @@ import { fetchCategories, fetchProducts } from '../lib/api'
 import { cx } from '../lib/format'
 import { isSoldOut } from '../lib/types'
 import { useAsync } from '../lib/useAsync'
+import { useSite } from '../lib/site'
 import { ProductCard } from '../components/ProductCard'
 import { Empty, ErrorBox, Loading } from '../components/States'
 
 export default function Market() {
+  const { settings } = useSite()
   const [params, setParams] = useSearchParams()
   const selected = params.get('c') ?? 'all'
   const hideSoldOut = params.get('soldout') === 'hide'
@@ -41,8 +43,8 @@ export default function Market() {
   return (
     <div className="container-page pt-10 sm:pt-14">
       <p className="text-sm font-extrabold tracking-widest text-sky">MARKET</p>
-      <h1 className="section-title mt-1">아이들이 준비한 물건</h1>
-      <p className="mt-2 text-ink-soft">모든 상품은 0원이에요. 유아 1명당 주문할 수 있는 수량이 정해져 있어요.</p>
+      <h1 className="section-title mt-1">{settings.marketTitle}</h1>
+      <p className="mt-2 whitespace-pre-line text-ink-soft">{settings.marketDescription}</p>
 
       <div className="sticky top-16 z-20 -mx-4 mt-6 bg-cream/95 px-4 py-3 backdrop-blur sm:top-20 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
         <div className="flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none]" role="tablist" aria-label="카테고리">

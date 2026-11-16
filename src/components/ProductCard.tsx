@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { isSoldOut, remainingStock, type Product } from '../lib/types'
 import { won } from '../lib/format'
 import { ProductImage } from './ProductImage'
+import { SoldOutOverlay } from './SoldOut'
 
 export function ProductCard({ product, categoryName }: { product: Product; categoryName?: string }) {
   const soldOut = isSoldOut(product)
@@ -15,11 +16,7 @@ export function ProductCard({ product, categoryName }: { product: Product; categ
           className="transition duration-500 group-hover:scale-[1.04]"
           sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
         />
-        {soldOut && (
-          <div className="absolute inset-0 flex items-center justify-center bg-white/60 backdrop-blur-[1px]">
-            <span className="badge bg-berry px-4 py-2 text-sm text-white">SOLD OUT</span>
-          </div>
-        )}
+        {soldOut && <SoldOutOverlay />}
         <div className="absolute left-3 top-3 flex gap-1.5">
           {product.is_featured && !soldOut && <span className="badge bg-sun text-ink">추천</span>}
           {!soldOut && left <= 5 && <span className="badge bg-ink text-white">{left}개 남음</span>}

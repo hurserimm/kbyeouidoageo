@@ -19,7 +19,7 @@ export function buildRows(lines: { product_id: string; quantity: number }[], pro
     }
     const max = Math.min(remainingStock(product), product.max_per_child)
     let problem: string | null = null
-    if (max <= 0) problem = '품절되었어요'
+    if (max <= 0) problem = '품절'
     else if (l.quantity > max)
       problem =
         remainingStock(product) < product.max_per_child

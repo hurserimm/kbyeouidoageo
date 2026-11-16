@@ -5,14 +5,17 @@ import { useCart } from '../lib/cart'
 import { cx, won } from '../lib/format'
 import { isSoldOut, remainingStock } from '../lib/types'
 import { useAsync } from '../lib/useAsync'
+import { useSite } from '../lib/site'
 import { ArrowLeft, Check } from '../components/Icons'
 import { ProductImage } from '../components/ProductImage'
 import { QuantityStepper } from '../components/QuantityStepper'
 import { Empty, ErrorBox, Loading } from '../components/States'
+import { SoldOutOverlay } from '../components/SoldOut'
 
 export default function ProductDetail() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
+  const { settings } = useSite()
   const { data: product, loading, error, reload } = useAsync(() => fetchProduct(id), [id])
   const categories = useAsync(fetchCategories)
   const cart = useCart()
@@ -70,8 +73,9 @@ export default function ProductDetail() {
             }}
           >
             {images.map((src, i) => (
-              <div key={i} className="h-full w-full shrink-0 snap-center">
+              <div key={i} className="relative h-full w-full shrink-0 snap-center">
                 <ProductImage path={src || undefined} name={product.name} sizes="(min-width: 768px) 50vw, 100vw" />
+                {soldOut && <SoldOutOverlay large />}
               </div>
             ))}
           </div>
@@ -119,14 +123,12 @@ export default function ProductDetail() {
               </div>
             )}
           </dl>
-          <p className="mt-2 text-xs text-ink-mute">
-            같은 유아 이름으로 이전에 주문한 수량도 함께 계산돼요.
-          </p>
+          {settings.limitNote && <p className="mt-2 whitespace-pre-line text-xs text-ink-mute">{settings.limitNote}</p>}
 
           <div className="mt-8">
             {soldOut ? (
               <button type="button" className="btn w-full bg-line text-ink-mute" disabled>
-                품절되었어요
+                {settings.soldOutButton}
               </button>
             ) : canAdd === 0 ? (
               <div className="space-y-3">

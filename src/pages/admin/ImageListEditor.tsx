@@ -57,7 +57,18 @@ export function ImageListEditor({
         {value.map((p, i) => (
           <div key={p} className="group relative aspect-square overflow-hidden rounded-2xl border border-line bg-cream">
             {resolveUrl(p) ? <img src={resolveUrl(p)} alt="" className="h-full w-full object-cover" /> : null}
-            {i === 0 && <span className="badge absolute left-2 top-2 bg-ink text-white">대표</span>}
+            {max > 1 &&
+              (i === 0 ? (
+                <span className="badge absolute left-2 top-2 bg-ink text-white">대표</span>
+              ) : (
+                <button
+                  type="button"
+                  className="badge absolute left-2 top-2 bg-white/90 text-ink opacity-90 hover:bg-sun"
+                  onClick={() => onChange([p, ...value.filter((x) => x !== p)])}
+                >
+                  대표로
+                </button>
+              ))}
             <div className="absolute inset-x-0 bottom-0 flex justify-between bg-gradient-to-t from-black/60 p-1.5">
               <div className="flex gap-1">
                 <button type="button" className="rounded-full bg-white/90 p-1.5 disabled:opacity-30" onClick={() => move(i, -1)} disabled={i === 0} aria-label="앞으로">
@@ -86,7 +97,7 @@ export function ImageListEditor({
       </div>
       <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden onChange={(e) => onFiles(e.target.files)} />
       <p className="mt-2 text-xs text-ink-mute">
-        {hint ?? '첫 번째 사진이 대표 사진이에요.'} 사진은 자동으로 줄여서 올라가고, 위치정보(EXIF)는 지워져요.
+        {hint ?? '‘대표로’를 누르면 그 사진이 상품 목록 · 홈에 보이는 대표 사진이 돼요.'} 사진은 자동으로 줄여서 올라가고, 위치정보(EXIF)는 지워져요.
       </p>
       {err && <p className="mt-1 text-sm font-semibold text-berry">{err}</p>}
     </div>

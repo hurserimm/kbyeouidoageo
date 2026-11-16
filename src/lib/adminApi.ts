@@ -47,8 +47,17 @@ export async function adminDeleteProduct(id: string) {
   check(await requireSupabase().from('products').delete().eq('id', id))
 }
 
-export async function adminSetProductFlag(id: string, patch: Partial<Pick<Product, 'is_published' | 'is_featured'>>) {
+export type ProductQuickPatch = Partial<Pick<Product, 'is_published' | 'is_featured' | 'stock_total' | 'max_per_child'>>
+
+/** 목록에서 바로 바꾸는 값 (공개 · 추천 · 재고 · 1인 제한) */
+export async function adminPatchProduct(id: string, patch: ProductQuickPatch) {
   check(await requireSupabase().from('products').update(patch).eq('id', id))
+}
+
+/** 여러 상품의 1인 구매 제한을 한 번에 변경 */
+export async function adminBulkSetLimit(ids: string[], maxPerChild: number) {
+  if (ids.length === 0) return
+  check(await requireSupabase().from('products').update({ max_per_child: maxPerChild }).in('id', ids))
 }
 
 // 카테고리 -------------------------------------------------------------

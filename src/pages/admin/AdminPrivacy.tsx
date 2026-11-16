@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { adminPurgePersonalData } from '../../lib/adminApi'
-import { EVENT } from '../../lib/config'
+import { useSite } from '../../lib/site'
 import { errorMessage } from '../../lib/errors'
 import { Alert } from '../../components/States'
 
 const PHRASE = '개인정보삭제'
 
 export default function AdminPrivacy() {
+  const { settings } = useSite()
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ tone: 'error' | 'success'; text: string } | null>(null)
@@ -31,7 +32,7 @@ export default function AdminPrivacy() {
       <h1 className="font-display text-3xl">주문 개인정보 삭제</h1>
       <div className="card mt-6 space-y-4 p-6 text-sm leading-relaxed">
         <p>
-          보호자에게 안내한 보관 기간은 <b>{EVENT.retention}</b>예요. 행사가 끝나고 상품 전달이 모두 끝나면 아래 기능으로 개인정보를 지워 주세요.
+          보호자에게 안내한 보관 기간은 <b>{settings.retention}</b>예요. 행사가 끝나고 상품 전달이 모두 끝나면 아래 기능으로 개인정보를 지워 주세요.
         </p>
         <ul className="list-disc space-y-1 pl-5 text-ink-soft">
           <li>
