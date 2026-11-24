@@ -317,5 +317,44 @@ await test('사이트 이미지는 관리자만 올릴 수 있음', async () => 
   assert.equal(r.rows.length, 1)
 })
 
+console.log('\n[주문 삭제 / 초기화]')
+await db.exec(`insert into public.products (name, is_published, stock_total, max_per_child) values ('삭제테스트', true, 5, 5)`)
+const delP = await product('삭제테스트')
+await test('보호자 / 관리자 아닌 교사는 주문 삭제 · 초기화 불가', async () => {
+  await rejects(anon(`select public.admin_delete_orders(array[$1]::uuid[])`, [uuid()]), /permission denied/)
+  await rejects(anon(`select public.admin_reset_all_orders('주문초기화')`), /permission denied/)
+  await rejects(teacher(`select public.admin_delete_orders(array[$1]::uuid[])`, [uuid()]), /FORBIDDEN/)
+  await rejects(teacher(`select public.admin_reset_all_orders('주문초기화')`), /FORBIDDEN/)
+})
+await test('고른 주문 삭제 → 목록에서 사라지고 재고 복구 (취소된 주문은 이중 복구 안 됨)', async () => {
+  const o1 = await order(delP.id, 2, { child_name: '삭제1', pin: '1111' })
+  const o2 = await order(delP.id, 1, { child_name: '삭제2', pin: '2222' })
+  const o3 = await order(delP.id, 1, { child_name: '남김', pin: '3333' })
+  const ids = async (no) => (await db.query(`select id from public.orders where order_no = $1`, [no])).rows[0].id
+  const [id1, id2] = [await ids(o1.order_no), await ids(o2.order_no)]
+  await admin(`select public.admin_set_order_status($1, 'cancelled')`, [id2])
+  assert.equal((await product('삭제테스트')).sold_count, 3)
+  const r = await admin(`select public.admin_delete_orders($1::uuid[]) n`, [[id1, id2]])
+  assert.equal(r.rows[0].n, 2)
+  assert.equal((await product('삭제테스트')).sold_count, 1) // o3 만 남음
+  const left = await db.query(`select order_no from public.orders where order_no = any($1)`, [[o1.order_no, o2.order_no, o3.order_no]])
+  assert.deepEqual(left.rows.map((x) => x.order_no), [o3.order_no])
+  const items = await db.query(`select count(*)::int c from public.order_items where order_id = any($1::uuid[])`, [[id1, id2]])
+  assert.equal(items.rows[0].c, 0)
+})
+await test('전체 주문 초기화 → 주문 0건, 모든 상품 재고 원상 복구 (확인 문구 필요)', async () => {
+  await rejects(admin(`select public.admin_reset_all_orders('초기화')`), /CONFIRM_REQUIRED/)
+  assert.ok((await db.query(`select count(*)::int c from public.orders`)).rows[0].c > 0)
+  const r = await admin(`select public.admin_reset_all_orders('주문초기화') n`)
+  assert.ok(r.rows[0].n > 0)
+  assert.equal((await db.query(`select count(*)::int c from public.orders`)).rows[0].c, 0)
+  assert.equal((await db.query(`select count(*)::int c from public.order_items`)).rows[0].c, 0)
+  assert.equal((await db.query(`select coalesce(sum(sold_count),0)::int s from public.products`)).rows[0].s, 0)
+  // 초기화 후에도 정상 주문 가능
+  const o = await order(delP.id, 1, { child_name: '새주문', pin: '4444' })
+  assert.ok(o.order_no)
+  assert.equal((await product('삭제테스트')).sold_count, 1)
+})
+
 console.log(`\n모든 테스트 통과 (${passed}개)`)
 await db.close()

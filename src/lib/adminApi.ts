@@ -120,3 +120,14 @@ export async function adminSaveRecord(input: RecordInput, id?: string): Promise<
 export async function adminDeleteRecord(id: string) {
   check(await requireSupabase().from('play_records').delete().eq('id', id))
 }
+
+/** 고른 주문 완전 삭제 (재고 자동 복구) */
+export async function adminDeleteOrders(orderIds: string[]): Promise<number> {
+  if (orderIds.length === 0) return 0
+  return check(await requireSupabase().rpc('admin_delete_orders', { p_order_ids: orderIds })) as number
+}
+
+/** 전체 주문 초기화 (모든 주문 삭제 + 재고 원상 복구) */
+export async function adminResetAllOrders(confirm: string): Promise<number> {
+  return check(await requireSupabase().rpc('admin_reset_all_orders', { p_confirm: confirm })) as number
+}

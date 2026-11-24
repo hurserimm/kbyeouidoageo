@@ -68,6 +68,13 @@ for (const t of ['categories', 'products', 'play_records']) {
   else fail('lookup_order 응답이 예상과 다릅니다.', missingHint)
 }
 
+{
+  // 비로그인으로 호출하면 '권한 없음'이 정상, '함수를 찾을 수 없음(PGRST202)'이면 SQL 미실행
+  const { error } = await sb.rpc('admin_delete_orders', { p_order_ids: [] })
+  if (error?.code === 'PGRST202') fail('주문 삭제 · 초기화 함수가 없습니다.', 'SQL Editor 에서 supabase/migrations/20261124000000_delete_orders.sql 을 실행하세요.')
+  else ok('주문 삭제 · 초기화 함수(admin_delete_orders / admin_reset_all_orders) 설치됨')
+}
+
 console.log('\n[4] 보안 규칙 (비로그인 보호자 기준)')
 if (schemaMissing) {
   fail('테이블이 없어 보안 규칙을 검사할 수 없습니다.', missingHint)
