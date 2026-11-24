@@ -126,7 +126,7 @@ export default function AdminProducts() {
     if (!confirm(`‘${p.name}’ 상품을 삭제할까요? 되돌릴 수 없어요.`)) return
     try {
       await adminDeleteProduct(p.id)
-      await removeImages(PRODUCT_BUCKET, p.images)
+      await removeImages(PRODUCT_BUCKET, [...p.images, ...p.detail_images])
       setMsg({ tone: 'success', text: `‘${p.name}’ 삭제됨` })
       reload()
     } catch (e) {
@@ -191,10 +191,13 @@ export default function AdminProducts() {
               <tr key={p.id}>
                 <td className="px-4 py-3">
                   <Link to={`/admin/products/${p.id}`} className="flex items-center gap-3 font-bold hover:underline">
-                    <span className="h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-line">
+                    <span className="h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-line bg-white">
                       <ProductImage path={p.images[0]} name={p.name} />
                     </span>
-                    {p.name}
+                    <span>
+                      {p.name}
+                      {p.options.length > 0 && <span className="block text-xs font-semibold text-ink-mute">옵션 {p.options.map((o) => o.name).join(' · ')}</span>}
+                    </span>
                   </Link>
                 </td>
                 <td className="px-3 py-3 text-ink-soft">{cats.data?.find((c) => c.id === p.category_id)?.name ?? '-'}</td>
@@ -203,7 +206,13 @@ export default function AdminProducts() {
                   {remainingStock(p) === 0 && <span className="badge ml-2 bg-berry text-white">품절</span>}
                 </td>
                 <td className="px-3 py-3 text-right">
-                  <InlineNumber value={p.stock_total} min={p.sold_count} max={100000} label={`${p.name} 총 재고`} onSave={(n) => patch(p, { stock_total: n })} />
+                  {p.options.length > 0 ? (
+                    <Link to={`/admin/products/${p.id}`} className="whitespace-nowrap font-bold tabular-nums underline decoration-line underline-offset-4" title="옵션별 재고는 수정 화면에서 바꿔요">
+                      {p.stock_total} <span className="text-xs font-semibold text-ink-mute">(옵션별)</span>
+                    </Link>
+                  ) : (
+                    <InlineNumber value={p.stock_total} min={p.sold_count} max={100000} label={`${p.name} 총 재고`} onSave={(n) => patch(p, { stock_total: n })} />
+                  )}
                 </td>
                 <td className="px-3 py-3 text-right">
                   <InlineNumber value={p.max_per_child} min={1} max={99} label={`${p.name} 1인 제한`} onSave={(n) => patch(p, { max_per_child: n })} />

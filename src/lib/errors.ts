@@ -45,6 +45,18 @@ export function errorMessage(err: unknown): string {
       return '인터넷 연결을 확인한 뒤 다시 시도해 주세요.'
     case 'products_not_oversold':
       return '이미 주문된 수량보다 총 재고를 적게 설정할 수 없어요.'
+    case 'OPTION_REQUIRED':
+      return `${name}의 옵션을 골라 주세요. 장바구니에서 빼고 다시 담아 주세요.`
+    case 'OPTION_UNAVAILABLE':
+      return `${name}의 고른 옵션이 바뀌었어요. 장바구니에서 빼고 다시 담아 주세요.`
+    case 'OPTION_IN_USE':
+      return `옵션 ${name}은(는) 이미 주문이 있어 삭제할 수 없어요. 재고를 주문 수량만큼으로 줄여 주세요.`
+    case 'OPTION_STOCK_TOO_LOW':
+      return `옵션 ${name}은(는) 이미 ${e.hint ?? ''}개 주문되어 그보다 적게 할 수 없어요.`
+    case 'DUPLICATE_OPTION':
+      return '같은 이름의 옵션이 있어요. 옵션 이름을 서로 다르게 적어 주세요.'
+    case 'INVALID_OPTIONS':
+      return '옵션 이름(1~50자)과 재고(0 이상)를 확인해 주세요.'
     case 'FK_PRODUCT_IN_USE':
       return '주문 내역이 있는 상품은 삭제할 수 없어요. 대신 ‘비공개’로 바꿔 주세요.'
     default:

@@ -10,11 +10,17 @@ import { ArrowLeft, XIcon } from '../components/Icons'
 import { Empty, ErrorBox, Loading } from '../components/States'
 import { SiteImage } from '../components/SiteImage'
 
-function Photo({ url, alt, className, onOpen }: { url?: string; alt: string; className?: string; onOpen?: () => void }) {
-  if (!url) return <div className={`bg-cream-deep ${className ?? ''}`} aria-label={`${alt} (사진 없음)`} role="img" />
+/** natural: 사진 원래 비율 그대로 (대표 사진). 아니면 칸 안에 잘리지 않게 전체를 맞춤 */
+function Photo({ url, alt, className, onOpen, natural = false }: { url?: string; alt: string; className?: string; onOpen?: () => void; natural?: boolean }) {
+  if (!url) return <div className={`aspect-[4/3] bg-cream-deep ${className ?? ''}`} aria-label={`${alt} (사진 없음)`} role="img" />
   return (
-    <button type="button" onClick={onOpen} className={`block overflow-hidden ${className ?? ''}`} aria-label={`${alt} 크게 보기`}>
-      <img src={url} alt={alt} loading="lazy" className="h-full w-full object-cover transition duration-500 hover:scale-[1.03]" />
+    <button type="button" onClick={onOpen} className={`block overflow-hidden bg-white ${natural ? '' : 'aspect-square'} ${className ?? ''}`} aria-label={`${alt} 크게 보기`}>
+      <img
+        src={url}
+        alt={alt}
+        loading="lazy"
+        className={`${natural ? 'h-auto w-full' : 'h-full w-full object-contain'} transition duration-500 hover:scale-[1.03]`}
+      />
     </button>
   )
 }
@@ -48,7 +54,7 @@ function Exhibit({ record, urls, index, onOpen }: { record: PlayRecord; urls: Re
     <article id={`r-${record.id}`} className="scroll-mt-24 animate-rise">
       <div className="grid gap-8 lg:grid-cols-[1.25fr_1fr] lg:gap-12">
         <div className={index % 2 === 1 ? 'lg:order-2' : ''}>
-          <Photo url={cover} alt={record.title} className="aspect-[4/3] w-full rounded-[2rem]" onOpen={() => cover && onOpen(cover)} />
+          <Photo url={cover} alt={record.title} natural className="w-full rounded-[2rem]" onOpen={() => cover && onOpen(cover)} />
         </div>
         <div className="flex flex-col gap-6">
           <div>
@@ -63,7 +69,7 @@ function Exhibit({ record, urls, index, onOpen }: { record: PlayRecord; urls: Re
       {record.images.length > 0 && (
         <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {record.images.map((p, i) => (
-            <Photo key={p} url={urls[p]} alt={`${record.title} 사진 ${i + 1}`} className="aspect-square w-full rounded-2xl" onOpen={() => urls[p] && onOpen(urls[p])} />
+            <Photo key={p} url={urls[p]} alt={`${record.title} 사진 ${i + 1}`} className="w-full rounded-2xl" onOpen={() => urls[p] && onOpen(urls[p])} />
           ))}
         </div>
       )}
@@ -128,7 +134,7 @@ export default function PlayRecords() {
             </nav>
           )}
           </div>
-          <SiteImage path={settings.recordsImage} className="aspect-square w-full rounded-[2rem] md:w-72 lg:w-80" />
+          <SiteImage path={settings.recordsImage} className="h-auto w-full rounded-[2rem] md:w-72 lg:w-80" />
         </div>
       </section>
 

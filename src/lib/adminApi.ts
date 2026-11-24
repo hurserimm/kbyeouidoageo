@@ -1,11 +1,11 @@
 import { toAppError } from './errors'
 import { requireSupabase } from './supabase'
-import type { AdminOrder, Category, OrderStatus, PlayRecord, Product } from './types'
+import { normalizeProduct, type AdminOrder, type Category, type OrderStatus, type PlayRecord, type Product } from './types'
 
 const ORDER_COLUMNS =
-  'id, order_no, class_name, child_name, child_key, status, cancelled_at, cancelled_by, admin_memo, personal_data_purged_at, created_at, order_items(id, product_id, product_name, unit_price, quantity)'
+  'id, order_no, class_name, child_name, child_key, status, cancelled_at, cancelled_by, admin_memo, personal_data_purged_at, created_at, order_items(id, product_id, product_name, option_name, unit_price, quantity)'
 const PRODUCT_COLUMNS =
-  'id, category_id, name, description, price, stock_total, sold_count, max_per_child, images, is_published, is_featured, sort_order, created_at, updated_at'
+  'id, category_id, name, description, price, stock_total, sold_count, max_per_child, images, detail_images, is_published, is_featured, sort_order, created_at, updated_at, product_options(id, name, stock_total, sold_count, sort_order)'
 const RECORD_COLUMNS =
   'id, title, record_date, cover_image, images, child_quotes, play_process, teacher_support, teacher_evaluation, is_published, sort_order, created_at'
 
@@ -25,22 +25,35 @@ export async function checkIsAdmin(): Promise<boolean> {
 
 // 상품 ---------------------------------------------------------------
 export async function adminListProducts(): Promise<Product[]> {
-  return check(await requireSupabase().from('products').select(PRODUCT_COLUMNS).order('sort_order').order('created_at'))
+  const rows = check(await requireSupabase().from('products').select(PRODUCT_COLUMNS).order('sort_order').order('created_at'))
+  return (rows ?? []).map(normalizeProduct)
 }
 
 export async function adminGetProduct(id: string): Promise<Product | null> {
-  return check(await requireSupabase().from('products').select(PRODUCT_COLUMNS).eq('id', id).maybeSingle())
+  const row = check(await requireSupabase().from('products').select(PRODUCT_COLUMNS).eq('id', id).maybeSingle())
+  return row ? normalizeProduct(row) : null
 }
 
 export type ProductInput = Pick<
   Product,
-  'category_id' | 'name' | 'description' | 'price' | 'stock_total' | 'max_per_child' | 'images' | 'is_published' | 'is_featured' | 'sort_order'
+  'category_id' | 'name' | 'description' | 'price' | 'stock_total' | 'max_per_child' | 'images' | 'detail_images' | 'is_published' | 'is_featured' | 'sort_order'
 >
 
-export async function adminSaveProduct(input: ProductInput, id?: string): Promise<Product> {
+export async function adminSaveProduct(input: Partial<ProductInput>, id?: string): Promise<Product> {
   const sb = requireSupabase()
   const q = id ? sb.from('products').update(input).eq('id', id) : sb.from('products').insert(input)
-  return check(await q.select(PRODUCT_COLUMNS).single())
+  return normalizeProduct(check(await q.select(PRODUCT_COLUMNS).single()))
+}
+
+export interface OptionInput {
+  id?: string
+  name: string
+  stock_total: number
+}
+
+/** 상품 옵션 전체 저장 (빠진 옵션은 삭제, 빈 목록이면 옵션 없는 상품) */
+export async function adminSaveProductOptions(productId: string, options: OptionInput[]) {
+  check(await requireSupabase().rpc('admin_save_product_options', { p_product_id: productId, p_options: options }))
 }
 
 export async function adminDeleteProduct(id: string) {

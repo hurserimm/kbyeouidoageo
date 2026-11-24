@@ -69,7 +69,7 @@ export default function AdminRecords() {
         {list.map((r) => (
           <li key={r.id} className="overflow-hidden rounded-3xl border border-line bg-white">
             <Link to={`/admin/records/${r.id}`} className="block aspect-[4/3] bg-cream">
-              {r.cover_image && urls[r.cover_image] && <img src={urls[r.cover_image]} alt="" className="h-full w-full object-cover" />}
+              {r.cover_image && urls[r.cover_image] && <img src={urls[r.cover_image]} alt="" className="h-full w-full object-contain" />}
             </Link>
             <div className="p-4">
               <p className="text-xs text-ink-mute">{dateOnly(r.record_date)}</p>

@@ -1,5 +1,5 @@
 import { dateTime, won } from '../lib/format'
-import { ORDER_STATUS_LABEL, type OrderSummary } from '../lib/types'
+import { ORDER_STATUS_LABEL, itemLabel, type OrderSummary } from '../lib/types'
 import { cx } from '../lib/format'
 
 export function StatusBadge({ status }: { status: OrderSummary['status'] }) {
@@ -38,9 +38,9 @@ export function OrderSummaryView({ order }: { order: OrderSummary }) {
         )}
       </dl>
       <ul className="divide-y divide-line border-t border-line px-6">
-        {order.items.map((i) => (
-          <li key={i.product_id} className="flex justify-between gap-3 py-3">
-            <span className="font-semibold">{i.product_name}</span>
+        {order.items.map((i, n) => (
+          <li key={n} className="flex justify-between gap-3 py-3">
+            <span className="font-semibold">{itemLabel(i)}</span>
             <span className="shrink-0 tabular-nums">
               {i.quantity}개 · {won(i.unit_price * i.quantity)}
             </span>

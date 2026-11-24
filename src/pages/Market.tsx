@@ -51,7 +51,7 @@ export default function Market() {
           <h1 className="section-title mt-1">{settings.marketTitle}</h1>
           <p className="mt-2 whitespace-pre-line text-ink-soft">{settings.marketDescription}</p>
         </div>
-        <SiteImage path={settings.marketImage} className="aspect-[16/9] w-full shrink-0 rounded-3xl md:w-80" />
+        <SiteImage path={settings.marketImage} className="h-auto w-full shrink-0 rounded-3xl md:w-80" />
       </div>
 
       <div className="sticky top-16 z-20 -mx-4 mt-6 bg-cream/95 px-4 py-3 backdrop-blur sm:top-20 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">

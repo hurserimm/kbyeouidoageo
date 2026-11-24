@@ -13,6 +13,7 @@ export function ImageListEditor({
   max = 10,
   hint,
   compact = false,
+  ordered = false,
 }: {
   bucket: string
   folder: string
@@ -23,6 +24,8 @@ export function ImageListEditor({
   hint?: string
   /** 안내 문구 숨김 (좁은 칸에 넣을 때) */
   compact?: boolean
+  /** 대표 사진 없이 순서 번호만 표시 (상세페이지 사진 등) */
+  ordered?: boolean
 }) {
   const input = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(0)
@@ -58,9 +61,11 @@ export function ImageListEditor({
     <div>
       <div className={max === 1 ? 'grid grid-cols-1' : 'grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-5'}>
         {value.map((p, i) => (
-          <div key={p} className="group relative aspect-square overflow-hidden rounded-2xl border border-line bg-cream">
-            {resolveUrl(p) ? <img src={resolveUrl(p)} alt="" className="h-full w-full object-cover" /> : null}
-            {max > 1 &&
+          <div key={p} className="group relative aspect-square overflow-hidden rounded-2xl border border-line bg-white">
+            {resolveUrl(p) ? <img src={resolveUrl(p)} alt="" className="h-full w-full object-contain" /> : null}
+            {ordered ? (
+              <span className="badge absolute left-2 top-2 bg-ink text-white">{i + 1}</span>
+            ) : max > 1 &&
               (i === 0 ? (
                 <span className="badge absolute left-2 top-2 bg-ink text-white">대표</span>
               ) : (
@@ -100,7 +105,7 @@ export function ImageListEditor({
       </div>
       <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden onChange={(e) => onFiles(e.target.files)} />
       <p className={compact ? 'sr-only' : 'mt-2 text-xs text-ink-mute'}>
-        {hint ?? '‘대표로’를 누르면 그 사진이 상품 목록 · 홈에 보이는 대표 사진이 돼요.'} 사진은 자동으로 줄여서 올라가고, 위치정보(EXIF)는 지워져요.
+        {hint ?? '‘대표로’를 누르면 그 사진이 상품 목록 · 홈에 보이는 대표 사진이 돼요.'} 사진은 잘리지 않고 원래 비율 그대로 보여요. (너무 큰 사진은 가로·세로 비율을 유지한 채 줄여서 올라가고, 위치정보(EXIF)는 지워져요.)
       </p>
       {err && <p className="mt-1 text-sm font-semibold text-berry">{err}</p>}
     </div>

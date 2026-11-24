@@ -35,6 +35,7 @@ const IMAGE_KEYS: ImageKey[] = ['logoImage', 'heroImage', 'introImage', 'marketI
 const allImages = (s: SiteSettings) => [
   ...IMAGE_KEYS.map((k) => s[k]),
   ...(s.showcaseItems ?? []).map((it) => it.image),
+  ...(s.quoteItems ?? []).map((it) => it.image),
   ...[...(s.infoItems ?? []), ...(s.aboutSteps ?? []), ...(s.aboutInfo ?? [])].map((it) => it.image),
 ].filter((p): p is string => !!p)
 
@@ -46,6 +47,7 @@ const SECTIONS: { id: string; title: string; keys: K[] }[] = [
     title: '홈 화면',
     keys: ['heroImage', 'heroBadge', 'heroTitle', 'heroDescription', 'heroPrimaryLabel', 'heroSecondaryLabel', 'infoItems', 'pickEyebrow', 'pickTitle', 'introTitle', 'introBody', 'introImage'],
   },
+  { id: 'quotes', title: '책 명언 (아이들이 만든 사진 모음)', keys: ['quotesEyebrow', 'quotesTitle', 'quotesDescription', 'quoteItems'] },
   {
     id: 'showcase',
     title: '이런 물건을 팔아요! (구경용)',
@@ -212,9 +214,19 @@ export default function AdminSettings() {
     )
   }
 
-  const showcaseList = () => {
-    const list = form.showcaseItems
-    const update = (next: ShowcaseItem[]) => set('showcaseItems', next)
+  const showcaseList = (
+    k: 'showcaseItems' | 'quoteItems' = 'showcaseItems',
+    o: { label: string; hint: string; folder: string; noun: string; titlePh: string; bodyPh: string } = {
+      label: '전시 물건',
+      hint: '주문 버튼 없이 사진과 설명만 보여요. 홈 화면과 MARKET 아래쪽에 나와요. 모두 지우면 칸이 숨겨져요.',
+      folder: 'showcase',
+      noun: '전시 물건',
+      titlePh: '물건 이름',
+      bodyPh: '짧은 설명 (선택)',
+    },
+  ) => {
+    const list = form[k]
+    const update = (next: ShowcaseItem[]) => set(k, next)
     const change = (i: number, patch: Partial<ShowcaseItem>) => update(list.map((x, j) => (j === i ? { ...x, ...patch } : x)))
     const move = (i: number, d: number) => {
       const n = [...list]
@@ -222,14 +234,14 @@ export default function AdminSettings() {
       update(n)
     }
     return (
-      <Field key="showcaseItems" label="전시 물건" hint="주문 버튼 없이 사진과 설명만 보여요. 홈 화면과 MARKET 아래쪽에 나와요. 모두 지우면 칸이 숨겨져요.">
+      <Field key={k} label={o.label} hint={o.hint}>
         <div className="space-y-3">
           {list.map((it, i) => (
             <div key={i} className="flex gap-3 rounded-2xl bg-cream p-3">
               <div className="w-28 shrink-0 sm:w-32">
                 <ImageListEditor
                   bucket={SITE_BUCKET}
-                  folder="showcase"
+                  folder={o.folder}
                   value={it.image ? [it.image] : []}
                   onChange={(v) => change(i, { image: v[0] ?? null })}
                   resolveUrl={siteImageUrl}
@@ -238,9 +250,9 @@ export default function AdminSettings() {
                 />
               </div>
               <div className="grid flex-1 content-start gap-2">
-                <input className="field py-2" placeholder="물건 이름" aria-label={`전시 물건 ${i + 1} 이름`} value={it.title} maxLength={100}
+                <input className="field py-2" placeholder={o.titlePh} aria-label={`${o.noun} ${i + 1} 제목`} value={it.title} maxLength={100}
                   onChange={(e) => change(i, { title: e.target.value })} />
-                <textarea className="field min-h-16 py-2" rows={2} placeholder="짧은 설명 (선택)" aria-label={`전시 물건 ${i + 1} 설명`} value={it.body} maxLength={500}
+                <textarea className="field min-h-16 py-2" rows={2} placeholder={o.bodyPh} aria-label={`${o.noun} ${i + 1} 설명`} value={it.body} maxLength={500}
                   onChange={(e) => change(i, { body: e.target.value })} />
               </div>
               <div className="flex flex-col gap-1">
@@ -252,9 +264,9 @@ export default function AdminSettings() {
             </div>
           ))}
           <button type="button" className="rounded-2xl border-2 border-dashed border-line px-4 py-2 text-sm font-bold text-ink-soft hover:border-ink"
-            disabled={list.length >= 24}
+            disabled={list.length >= 40}
             onClick={() => update([...list, { title: '', body: '', image: null }])}>
-            + 전시 물건 추가
+            + {o.noun} 추가
           </button>
         </div>
       </Field>
@@ -269,7 +281,7 @@ export default function AdminSettings() {
       case 'retention': return text(k, '개인정보 보관 기간', { hint: '주문서의 개인정보 안내에 그대로 들어가요.' })
       case 'logoText': return text(k, '로고 글자', { hint: '비워 두면 로고 이미지만 보여요.' })
       case 'logoImage': return image(k, '로고 이미지', '정사각형 PNG(투명 배경) 추천. 없으면 기본 웃는 얼굴 로고.')
-      case 'heroImage': return image(k, '대표 이미지', '홈 맨 위 오른쪽에 크게 보여요. 정사각형 사진 추천. 없으면 기본 그림.')
+      case 'heroImage': return image(k, '대표 이미지', '홈 맨 위 오른쪽에 크게, 올린 사진 비율 그대로 보여요. 없으면 기본 그림.')
       case 'heroBadge': return text(k, '대표 문구 위 작은 배지')
       case 'heroTitle': return text(k, '큰 제목', { multiline: true, hint: '줄바꿈한 대로 보여요. 마지막 줄은 외곽선 글씨가 돼요.' })
       case 'heroDescription': return text(k, '큰 제목 아래 설명', { multiline: true })
@@ -291,6 +303,18 @@ export default function AdminSettings() {
       case 'showcaseDescription': return text(k, '설명', { multiline: true })
       case 'showcaseBadge': return text(k, '사진 위 작은 표시', { hint: '예) 구경해요, 전시만 해요. 비워 두면 표시하지 않아요.' })
       case 'showcaseItems': return showcaseList()
+      case 'quotesEyebrow': return text(k, '작은 제목')
+      case 'quotesTitle': return text(k, '제목')
+      case 'quotesDescription': return text(k, '설명', { multiline: true })
+      case 'quoteItems':
+        return showcaseList('quoteItems', {
+          label: '책 명언 사진',
+          hint: '홈 화면 추천 상품 아래에 사진 모음으로 보여요. 사진은 잘리지 않고 올린 비율 그대로 보이고, 누르면 크게 볼 수 있어요. 사진이 하나도 없으면 칸이 숨겨져요.',
+          folder: 'quotes',
+          noun: '책 명언',
+          titlePh: '제목 (선택) 예) 「강아지똥」을 읽고 · 김하늘',
+          bodyPh: '짧은 설명 (선택)',
+        })
       case 'marketTitle': return text(k, 'MARKET 제목')
       case 'marketDescription': return text(k, 'MARKET 설명', { multiline: true })
       case 'limitNote': return text(k, '상품 상세 구매 제한 안내', { multiline: true })

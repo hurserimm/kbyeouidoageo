@@ -2,15 +2,20 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 export interface CartLine {
   product_id: string
+  /** 옵션 상품이면 고른 옵션, 아니면 null */
+  option_id: string | null
   quantity: number
 }
+
+/** 장바구니 한 줄의 고유 키 (상품 + 옵션) */
+export const lineKey = (l: { product_id: string; option_id: string | null }) => `${l.product_id}:${l.option_id ?? ''}`
 
 interface CartContextValue {
   lines: CartLine[]
   count: number
-  add: (productId: string, quantity: number) => void
-  setQuantity: (productId: string, quantity: number) => void
-  remove: (productId: string) => void
+  add: (productId: string, optionId: string | null, quantity: number) => void
+  setQuantity: (key: string, quantity: number) => void
+  remove: (key: string) => void
   clear: () => void
 }
 
@@ -22,10 +27,9 @@ function load(): CartLine[] {
     const raw = localStorage.getItem(STORAGE_KEY)
     const parsed = raw ? (JSON.parse(raw) as unknown) : []
     if (!Array.isArray(parsed)) return []
-    return parsed.filter(
-      (l): l is CartLine =>
-        typeof l?.product_id === 'string' && Number.isInteger(l?.quantity) && l.quantity > 0,
-    )
+    return parsed
+      .filter((l) => typeof l?.product_id === 'string' && Number.isInteger(l?.quantity) && l.quantity > 0)
+      .map((l) => ({ product_id: l.product_id, option_id: typeof l.option_id === 'string' ? l.option_id : null, quantity: l.quantity }))
   } catch {
     return []
   }
@@ -42,18 +46,19 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }, [lines])
 
-  const add = useCallback((productId: string, quantity: number) => {
+  const add = useCallback((productId: string, optionId: string | null, quantity: number) => {
+    const key = lineKey({ product_id: productId, option_id: optionId })
     setLines((prev) => {
-      const found = prev.find((l) => l.product_id === productId)
-      if (found) return prev.map((l) => (l.product_id === productId ? { ...l, quantity: l.quantity + quantity } : l))
-      return [...prev, { product_id: productId, quantity }]
+      const found = prev.find((l) => lineKey(l) === key)
+      if (found) return prev.map((l) => (lineKey(l) === key ? { ...l, quantity: l.quantity + quantity } : l))
+      return [...prev, { product_id: productId, option_id: optionId, quantity }]
     })
   }, [])
-  const setQuantity = useCallback((productId: string, quantity: number) => {
-    setLines((prev) => prev.map((l) => (l.product_id === productId ? { ...l, quantity: Math.max(1, quantity) } : l)))
+  const setQuantity = useCallback((key: string, quantity: number) => {
+    setLines((prev) => prev.map((l) => (lineKey(l) === key ? { ...l, quantity: Math.max(1, quantity) } : l)))
   }, [])
-  const remove = useCallback((productId: string) => {
-    setLines((prev) => prev.filter((l) => l.product_id !== productId))
+  const remove = useCallback((key: string) => {
+    setLines((prev) => prev.filter((l) => lineKey(l) !== key))
   }, [])
   const clear = useCallback(() => setLines([]), [])
 

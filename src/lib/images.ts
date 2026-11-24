@@ -54,7 +54,7 @@ export function useSignedUrls(paths: string[]): Record<string, string> {
  * 업로드 전 이미지 축소 + 재인코딩 (사진은 JPEG, 투명 배경 PNG/WebP 는 PNG 로 유지).
  * 사진의 위치정보(EXIF GPS 등)가 함께 제거됩니다.
  */
-export async function prepareImage(file: File, maxSize = 1600): Promise<Blob> {
+export async function prepareImage(file: File, maxSize = 2400): Promise<Blob> {
   if (!file.type.startsWith('image/')) throw new Error('이미지 파일만 올릴 수 있어요.')
   if (file.type === 'image/gif') return file
   const bitmap = await createImageBitmap(file)

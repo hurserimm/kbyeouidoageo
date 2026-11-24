@@ -3,15 +3,16 @@ import { MOCK_CATEGORIES, MOCK_PLAY_RECORDS, MOCK_PRODUCTS } from './mock'
 import { AppError, requireSupabase } from './supabase'
 import { toAppError } from './errors'
 import type { Category, ClassName, OrderSummary, PlayRecord, Product } from './types'
-import { remainingStock } from './types'
+import { normalizeProduct, remainingStock } from './types'
 
 const PRODUCT_COLUMNS =
-  'id, category_id, name, description, price, stock_total, sold_count, max_per_child, images, is_published, is_featured, sort_order'
+  'id, category_id, name, description, price, stock_total, sold_count, max_per_child, images, detail_images, is_published, is_featured, sort_order, product_options(id, name, stock_total, sold_count, sort_order)'
 const RECORD_COLUMNS =
   'id, title, record_date, cover_image, images, child_quotes, play_process, teacher_support, teacher_evaluation, is_published, sort_order'
 
 // 데모 모드: 메모리에만 존재 (새로고침하면 초기화, 서버 저장 없음)
-const demoProducts = MOCK_PRODUCTS.map((p) => ({ ...p }))
+const demoProducts = MOCK_PRODUCTS.map((p) => ({ ...p, options: p.options.map((o) => ({ ...o })) }))
+const copy = (p: Product): Product => ({ ...p, options: p.options.map((o) => ({ ...o })) })
 
 export async function fetchCategories(): Promise<Category[]> {
   if (IS_DEMO) return MOCK_CATEGORIES
@@ -25,7 +26,7 @@ export async function fetchCategories(): Promise<Category[]> {
 }
 
 export async function fetchProducts(): Promise<Product[]> {
-  if (IS_DEMO) return demoProducts.map((p) => ({ ...p }))
+  if (IS_DEMO) return demoProducts.map(copy)
   const { data, error } = await requireSupabase()
     .from('products')
     .select(PRODUCT_COLUMNS)
@@ -33,11 +34,14 @@ export async function fetchProducts(): Promise<Product[]> {
     .order('sort_order')
     .order('created_at')
   if (error) throw toAppError(error)
-  return data as Product[]
+  return (data ?? []).map(normalizeProduct)
 }
 
 export async function fetchProduct(id: string): Promise<Product | null> {
-  if (IS_DEMO) return demoProducts.find((p) => p.id === id) ?? null
+  if (IS_DEMO) {
+    const p = demoProducts.find((x) => x.id === id)
+    return p ? copy(p) : null
+  }
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null
   const { data, error } = await requireSupabase()
     .from('products')
@@ -46,7 +50,7 @@ export async function fetchProduct(id: string): Promise<Product | null> {
     .eq('is_published', true)
     .maybeSingle()
   if (error) throw toAppError(error)
-  return data as Product | null
+  return data ? normalizeProduct(data) : null
 }
 
 export interface PlaceOrderInput {
@@ -54,7 +58,7 @@ export interface PlaceOrderInput {
   className: ClassName
   childName: string
   pin: string
-  items: { product_id: string; quantity: number }[]
+  items: { product_id: string; option_id: string | null; quantity: number }[]
   privacyConsent: boolean
 }
 
@@ -116,19 +120,29 @@ function demoPlaceOrder(input: PlaceOrderInput): OrderSummary {
   if (!/^\d{4}$/.test(input.pin)) throw new AppError('INVALID_PIN')
   if (input.items.length === 0) throw new AppError('EMPTY_CART')
   const key = `${input.className}|${name.toLowerCase()}|${input.pin}`
-  for (const it of input.items) {
-    const p = demoProducts.find((x) => x.id === it.product_id)
+  const perProduct = new Map<string, number>()
+  for (const it of input.items) perProduct.set(it.product_id, (perProduct.get(it.product_id) ?? 0) + it.quantity)
+  for (const [id, qty] of perProduct) {
+    const p = demoProducts.find((x) => x.id === id)
     if (!p) throw new AppError('PRODUCT_UNAVAILABLE')
-    if (remainingStock(p) < it.quantity) throw new AppError('OUT_OF_STOCK', p.name, String(remainingStock(p)))
+    if (remainingStock(p) < qty) throw new AppError('OUT_OF_STOCK', p.name, String(remainingStock(p)))
     const prev = demoOrdered.get(`${key}|${p.id}`) ?? 0
-    if (prev + it.quantity > p.max_per_child)
-      throw new AppError('LIMIT_EXCEEDED', p.name, String(Math.max(p.max_per_child - prev, 0)))
+    if (prev + qty > p.max_per_child) throw new AppError('LIMIT_EXCEEDED', p.name, String(Math.max(p.max_per_child - prev, 0)))
+  }
+  for (const it of input.items) {
+    const p = demoProducts.find((x) => x.id === it.product_id)!
+    if (p.options.length === 0) continue
+    const o = p.options.find((x) => x.id === it.option_id)
+    if (!o) throw new AppError(it.option_id ? 'OPTION_UNAVAILABLE' : 'OPTION_REQUIRED', p.name)
+    if (remainingStock(o) < it.quantity) throw new AppError('OUT_OF_STOCK', `${p.name} (${o.name})`, String(remainingStock(o)))
   }
   const items = input.items.map((it) => {
     const p = demoProducts.find((x) => x.id === it.product_id)!
+    const o = p.options.find((x) => x.id === it.option_id)
     p.sold_count += it.quantity
+    if (o) o.sold_count += it.quantity
     demoOrdered.set(`${key}|${p.id}`, (demoOrdered.get(`${key}|${p.id}`) ?? 0) + it.quantity)
-    return { product_id: p.id, product_name: p.name, unit_price: p.price, quantity: it.quantity }
+    return { product_id: p.id, product_name: p.name, option_name: o?.name ?? null, unit_price: p.price, quantity: it.quantity }
   })
   return {
     order_no: 'DEMO-0000',

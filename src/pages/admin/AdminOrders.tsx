@@ -3,7 +3,7 @@ import { adminDeleteOrders, adminListOrders, adminResetAllOrders, adminSetOrderS
 import { errorMessage } from '../../lib/errors'
 import { cx, dateTime } from '../../lib/format'
 import { childLabel, childLabels, downloadOrdersExcel } from '../../lib/orderUtils'
-import { CLASS_NAMES, ORDER_STATUS_LABEL, type AdminOrder, type OrderStatus } from '../../lib/types'
+import { CLASS_NAMES, ORDER_STATUS_LABEL, itemLabel, type AdminOrder, type OrderStatus } from '../../lib/types'
 import { useAsync } from '../../lib/useAsync'
 import { StatusBadge } from '../../components/OrderSummaryView'
 import { Alert, ErrorBox, Loading } from '../../components/States'
@@ -287,7 +287,7 @@ export default function AdminOrders() {
                       <ul>
                         {o.order_items.map((i) => (
                           <li key={i.id}>
-                            {i.product_name} <b>×{i.quantity}</b>
+                            {itemLabel(i)} <b>×{i.quantity}</b>
                           </li>
                         ))}
                       </ul>

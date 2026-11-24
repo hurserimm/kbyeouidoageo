@@ -33,7 +33,7 @@ export function ProductImage({
         decoding="async"
         sizes={sizes}
         onError={() => setFailed(true)}
-        className={cx('h-full w-full object-cover', className)}
+        className={cx('h-full w-full object-contain', className)}
       />
     )
   }

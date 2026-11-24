@@ -18,7 +18,7 @@ export default function About() {
           </h1>
           <p className="mt-6 max-w-2xl whitespace-pre-line text-lg leading-relaxed text-ink-soft">{s.aboutIntro}</p>
         </div>
-        <SiteImage path={s.aboutImage} className="aspect-[4/3] w-full rounded-[2rem] md:w-80 lg:w-96" />
+        <SiteImage path={s.aboutImage} className="h-auto w-full rounded-[2rem] md:w-80 lg:w-96" />
       </section>
 
       {s.aboutSteps.length > 0 && (
@@ -31,7 +31,7 @@ export default function About() {
                 className={`animate-rise rounded-[2rem] p-7 sm:p-8 ${STEP_COLORS[i % STEP_COLORS.length]}`}
                 style={{ animationDelay: `${i * 80}ms` }}
               >
-                <SiteImage path={step.image} className="mb-5 aspect-[4/3] w-full rounded-3xl" />
+                <SiteImage path={step.image} className="mb-5 h-auto w-full rounded-3xl" />
                 <p className="font-display text-4xl">{String(i + 1).padStart(2, '0')}</p>
                 <h3 className="mt-4 text-xl font-extrabold">{step.title}</h3>
                 <p className="mt-2 whitespace-pre-line leading-relaxed text-ink/80">{step.body}</p>

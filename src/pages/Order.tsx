@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { fetchProducts, placeOrder } from '../lib/api'
-import { useCart } from '../lib/cart'
+import { lineKey, useCart } from '../lib/cart'
 import { buildRows } from '../lib/cartRows'
 import { IS_DEMO } from '../lib/config'
 import { errorMessage } from '../lib/errors'
@@ -27,7 +27,7 @@ export default function Order() {
 
   // 같은 주문 내용에 대해서는 같은 요청 ID 사용 → 버튼 연타/재시도 시 중복 주문 방지
   const signature = useMemo(
-    () => JSON.stringify([...cart.lines].sort((a, b) => a.product_id.localeCompare(b.product_id))) + className + childName.trim() + pin,
+    () => JSON.stringify([...cart.lines].sort((a, b) => lineKey(a).localeCompare(lineKey(b)))) + className + childName.trim() + pin,
     [cart.lines, className, childName, pin],
   )
   const requestId = useRef(uuid())
@@ -72,7 +72,7 @@ export default function Order() {
         className,
         childName: childName.trim(),
         pin,
-        items: rows.map((r) => ({ product_id: r.product.id, quantity: r.quantity })),
+        items: rows.map((r) => ({ product_id: r.product.id, option_id: r.option?.id ?? null, quantity: r.quantity })),
         privacyConsent: consent,
       })
       if (!order.demo) rememberOrder(order.order_no)
@@ -165,9 +165,10 @@ export default function Order() {
         </div>
         <ul className="mt-4 divide-y divide-line">
           {rows.map((r) => (
-            <li key={r.product.id} className="flex items-center justify-between gap-3 py-3">
+            <li key={r.key} className="flex items-center justify-between gap-3 py-3">
               <span className="min-w-0">
                 <span className="font-bold">{r.product.name}</span>
+                {r.option && <span className="ml-1.5 text-sm font-semibold text-ink-soft">({r.option.name})</span>}
                 {r.problem && <span className="ml-2 text-sm font-bold text-berry">{r.problem}</span>}
               </span>
               <span className="shrink-0 tabular-nums">

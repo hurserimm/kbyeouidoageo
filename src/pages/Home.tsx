@@ -9,6 +9,7 @@ import { ArrowRight } from '../components/Icons'
 import { ErrorBox, Loading } from '../components/States'
 import { Lines } from '../components/Lines'
 import { Showcase } from '../components/Showcase'
+import { BookQuotes } from '../components/BookQuotes'
 import { SiteImage } from '../components/SiteImage'
 
 const v = (name: string) => ({ fill: `var(--color-${name})` })
@@ -86,13 +87,16 @@ export default function Home() {
               )}
             </div>
           </div>
-          <div className="mx-auto aspect-square w-full max-w-md animate-rise [animation-delay:120ms]">
-            {s.heroImage ? (
-              <img src={siteImageUrl(s.heroImage)} alt={s.eventName} className="h-full w-full rounded-[2.5rem] object-cover" />
-            ) : (
+          {s.heroImage ? (
+            // 올린 사진의 비율 그대로 (잘리지 않게)
+            <div className="mx-auto w-full max-w-md animate-rise [animation-delay:120ms]">
+              <img src={siteImageUrl(s.heroImage)} alt={s.eventName} className="mx-auto block h-auto max-h-[36rem] w-auto max-w-full rounded-[2.5rem]" />
+            </div>
+          ) : (
+            <div className="mx-auto aspect-square w-full max-w-md animate-rise [animation-delay:120ms]">
               <HeroArt />
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </section>
 
@@ -120,9 +124,6 @@ export default function Home() {
             <p className="text-sm font-extrabold tracking-widest text-sky">{s.pickEyebrow}</p>
             <h2 className="section-title mt-1">{s.pickTitle}</h2>
           </div>
-          <Link to="/market" className="hidden items-center gap-1 font-bold hover:underline sm:inline-flex">
-            전체 상품 <ArrowRight />
-          </Link>
         </div>
         {products.loading ? (
           <Loading />
@@ -143,6 +144,9 @@ export default function Home() {
           </Link>
         </div>
       </section>
+
+      {/* 아이들이 만든 책 명언 */}
+      <BookQuotes className="mt-24" />
 
       {/* 이런 물건을 팔아요! (구경용) */}
       <Showcase className="mt-24" />
@@ -173,7 +177,7 @@ export default function Home() {
               준비 과정 보기 <ArrowRight />
             </Link>
           </div>
-          <SiteImage path={s.introImage} alt="" className="aspect-square w-full rounded-[2rem] md:col-span-2 md:aspect-[16/9] lg:col-span-1 lg:aspect-square" />
+          <SiteImage path={s.introImage} alt="" className="h-auto w-full rounded-[2rem] md:col-span-2 lg:col-span-1" />
         </div>
       </section>
     </>

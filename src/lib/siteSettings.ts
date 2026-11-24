@@ -45,6 +45,11 @@ export interface SiteSettings {
   introTitle: string
   introBody: string
   introImage: string | null
+  // 아이들이 만든 책 명언 (사진 모음)
+  quotesEyebrow: string
+  quotesTitle: string
+  quotesDescription: string
+  quoteItems: ShowcaseItem[]
   // 이런 물건을 팔아요! (구경용, 주문 불가)
   showcaseEyebrow: string
   showcaseTitle: string
@@ -109,6 +114,10 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   introBody:
     '‘보고사고전시회’는 아거반과 라무반 친구들이 시장 놀이에서 출발해 직접 기획한 작은 전시회이자 가게예요. 어떤 물건을 팔지, 몇 개를 만들지, 가격표는 어떻게 붙일지 모두 아이들이 함께 정했어요.',
   introImage: null,
+  quotesEyebrow: 'BOOK QUOTES',
+  quotesTitle: '우리가 만든 책 명언',
+  quotesDescription: '책을 읽고 마음에 남은 문장을 아이들이 직접 골라 적고 꾸몄어요.',
+  quoteItems: [],
   showcaseEyebrow: 'PREVIEW',
   showcaseTitle: '이런 물건을 팔아요!',
   showcaseDescription: '전시회에서 직접 만나 볼 수 있는 물건들이에요. 온라인 주문은 받지 않아요.',

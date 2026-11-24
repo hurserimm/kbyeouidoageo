@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { Fragment, useMemo } from 'react'
 import { adminListOrders, adminListProducts } from '../../lib/adminApi'
 import { productTotals } from '../../lib/orderUtils'
 import { CLASS_NAMES, remainingStock } from '../../lib/types'
@@ -51,20 +51,39 @@ export default function AdminSummary() {
               const t = totals.find((x) => x.product_id === p.id)
               const left = remainingStock(p)
               return (
-                <tr key={p.id}>
-                  <td className="px-4 py-3 font-bold">
-                    {p.name}
-                    {!p.is_published && <span className="badge ml-2 bg-line text-ink-soft">비공개</span>}
-                  </td>
-                  {CLASS_NAMES.map((c) => (
-                    <td key={c} className="px-3 py-3 text-right">
-                      {t?.byClass[c] || '-'}
+                <Fragment key={p.id}>
+                  <tr>
+                    <td className="px-4 py-3 font-bold">
+                      {p.name}
+                      {!p.is_published && <span className="badge ml-2 bg-line text-ink-soft">비공개</span>}
                     </td>
-                  ))}
-                  <td className="px-3 py-3 text-right font-extrabold">{t?.total ?? 0}</td>
-                  <td className="px-3 py-3 text-right">{p.stock_total}</td>
-                  <td className={`px-4 py-3 text-right font-bold ${left === 0 ? 'text-berry' : ''}`}>{left === 0 ? '품절' : left}</td>
-                </tr>
+                    {CLASS_NAMES.map((c) => (
+                      <td key={c} className="px-3 py-3 text-right">
+                        {t?.byClass[c] || '-'}
+                      </td>
+                    ))}
+                    <td className="px-3 py-3 text-right font-extrabold">{t?.total ?? 0}</td>
+                    <td className="px-3 py-3 text-right">{p.stock_total}</td>
+                    <td className={`px-4 py-3 text-right font-bold ${left === 0 ? 'text-berry' : ''}`}>{left === 0 ? '품절' : left}</td>
+                  </tr>
+                  {p.options.map((o) => {
+                    const oc = t?.options.get(o.name)
+                    const oLeft = remainingStock(o)
+                    return (
+                      <tr key={o.id} className="bg-cream/40 text-ink-soft">
+                        <td className="py-2 pl-8 pr-4">└ {o.name}</td>
+                        {CLASS_NAMES.map((c) => (
+                          <td key={c} className="px-3 py-2 text-right">
+                            {oc?.byClass[c] || '-'}
+                          </td>
+                        ))}
+                        <td className="px-3 py-2 text-right font-bold text-ink">{oc?.total ?? 0}</td>
+                        <td className="px-3 py-2 text-right">{o.stock_total}</td>
+                        <td className={`px-4 py-2 text-right font-bold ${oLeft === 0 ? 'text-berry' : ''}`}>{oLeft === 0 ? '품절' : oLeft}</td>
+                      </tr>
+                    )
+                  })}
+                </Fragment>
               )
             })}
           </tbody>

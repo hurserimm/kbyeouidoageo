@@ -356,5 +356,85 @@ await test('전체 주문 초기화 → 주문 0건, 모든 상품 재고 원상
   assert.equal((await product('삭제테스트')).sold_count, 1)
 })
 
+console.log('\n[상품 옵션]')
+await db.exec(`insert into public.products (name, is_published, stock_total, max_per_child) values ('옵션키링', true, 0, 3)`)
+const keyring = await product('옵션키링')
+const opts = async () => (await db.query(`select * from public.product_options where product_id = $1 order by sort_order`, [keyring.id])).rows
+const saveOpts = (list) => admin(`select public.admin_save_product_options($1, $2::jsonb)`, [keyring.id, JSON.stringify(list)])
+const orderLines = (lines, opts2) => order(lines, 0, opts2)
+await test('보호자 / 관리자 아닌 교사는 옵션 변경 불가', async () => {
+  await rejects(anon(`select public.admin_save_product_options($1, '[]')`, [keyring.id]), /permission denied/)
+  await rejects(teacher(`select public.admin_save_product_options($1, '[]')`, [keyring.id]), /FORBIDDEN/)
+  await rejects(admin(`insert into public.product_options (product_id, name) values ($1, 'x')`, [keyring.id]), /permission denied/)
+})
+await test('관리자 옵션 저장 → 상품 총 재고 = 옵션 재고 합', async () => {
+  await rejects(saveOpts([{ name: '빨강', stock_total: 1 }, { name: ' 빨강 ', stock_total: 1 }]), /DUPLICATE_OPTION/)
+  await saveOpts([{ name: '빨강', stock_total: 3 }, { name: '파랑', stock_total: 1 }])
+  const o = await opts()
+  assert.deepEqual(o.map((x) => [x.name, x.stock_total]), [['빨강', 3], ['파랑', 1]])
+  assert.equal((await product('옵션키링')).stock_total, 4)
+  const pub = await anon(`select name from public.product_options where product_id = $1`, [keyring.id])
+  assert.equal(pub.rows.length, 2)
+})
+await test('옵션 상품: 옵션 필수, 옵션별 재고 · 상품 단위 1인 제한', async () => {
+  const [red, blue] = await opts()
+  await rejects(order(keyring.id, 1, { child_name: '옵션1' }), /OPTION_REQUIRED/)
+  await rejects(orderLines([{ product_id: keyring.id, option_id: uuid(), quantity: 1 }], { child_name: '옵션1' }), /OPTION_UNAVAILABLE/)
+  await rejects(orderLines([{ product_id: sticker.id, option_id: red.id, quantity: 1 }], { child_name: '옵션1' }), /OPTION_UNAVAILABLE/)
+  await rejects(orderLines([{ product_id: keyring.id, option_id: blue.id, quantity: 2 }], { child_name: '옵션1' }), /OUT_OF_STOCK/)
+  const r = await orderLines(
+    [
+      { product_id: keyring.id, option_id: red.id, quantity: 1 },
+      { product_id: keyring.id, option_id: blue.id, quantity: 1 },
+    ],
+    { child_name: '옵션1' },
+  )
+  assert.deepEqual(r.items.map((i) => [i.option_name, i.quantity]).sort(), [['빨강', 1], ['파랑', 1]])
+  // 상품 단위 1인 제한(3개): 빨강+파랑 2개를 이미 주문했으므로 2개 더는 불가
+  await rejects(orderLines([{ product_id: keyring.id, option_id: red.id, quantity: 2 }], { child_name: '옵션1' }), /LIMIT_EXCEEDED/)
+  const [red2, blue2] = await opts()
+  assert.equal(red2.sold_count, 1)
+  assert.equal(blue2.sold_count, 1)
+  assert.equal((await product('옵션키링')).sold_count, 2)
+  // 파랑 품절 (다른 유아)
+  await rejects(orderLines([{ product_id: keyring.id, option_id: blue.id, quantity: 1 }], { child_name: '옵션2' }), /OUT_OF_STOCK/)
+  // 취소하면 옵션 재고도 복구, 취소 해제하면 다시 차감
+  const id = (await db.query(`select id from public.orders where order_no = $1`, [r.order_no])).rows[0].id
+  await admin(`select public.admin_set_order_status($1, 'cancelled')`, [id])
+  assert.deepEqual((await opts()).map((x) => x.sold_count), [0, 0])
+  assert.equal((await product('옵션키링')).sold_count, 0)
+  await admin(`select public.admin_set_order_status($1, 'received')`, [id])
+  assert.deepEqual((await opts()).map((x) => x.sold_count), [1, 1])
+})
+await test('주문된 옵션은 삭제 불가, 재고를 주문 수보다 적게 못 함', async () => {
+  const [red, blue] = await opts()
+  await rejects(saveOpts([{ id: red.id, name: '빨강', stock_total: 2 }]), /OPTION_IN_USE/)
+  await rejects(saveOpts([{ id: red.id, name: '빨강', stock_total: 0 }, { id: blue.id, name: '파랑', stock_total: 1 }]), /OPTION_STOCK_TOO_LOW/)
+  // 이름 변경 · 순서 변경 · 재고 추가 · 새 옵션
+  await saveOpts([{ id: blue.id, name: '하늘', stock_total: 4 }, { id: red.id, name: '빨강', stock_total: 2 }, { name: '노랑', stock_total: 5 }])
+  const o = await opts()
+  assert.deepEqual(o.map((x) => [x.name, x.stock_total, x.sold_count]), [['하늘', 4, 1], ['빨강', 2, 1], ['노랑', 5, 0]])
+  const p = await product('옵션키링')
+  assert.equal(p.stock_total - p.sold_count, 3 + 1 + 5)
+})
+await test('옵션 주문 삭제 · 전체 초기화 시 옵션 재고도 복구', async () => {
+  const r = await admin(`select public.admin_reset_all_orders('주문초기화') n`)
+  assert.ok(r.rows[0].n > 0)
+  assert.deepEqual((await opts()).map((x) => x.sold_count), [0, 0, 0])
+  const [sky] = await opts()
+  const o = await orderLines([{ product_id: keyring.id, option_id: sky.id, quantity: 2 }], { child_name: '옵션3' })
+  const id = (await db.query(`select id from public.orders where order_no = $1`, [o.order_no])).rows[0].id
+  assert.equal((await opts())[0].sold_count, 2)
+  await admin(`select public.admin_delete_orders(array[$1]::uuid[])`, [id])
+  assert.equal((await opts())[0].sold_count, 0)
+  assert.equal((await product('옵션키링')).sold_count, 0)
+})
+await test('옵션 없는 상품은 예전처럼 주문 가능 + 상세 사진 저장', async () => {
+  const o = await order(postcard.id, 1, { child_name: '옵션없음' })
+  assert.equal(o.items[0].option_name, null)
+  const u = await admin(`update public.products set detail_images = array['products/d1.jpg'] where id = $1 returning detail_images`, [postcard.id])
+  assert.deepEqual(u.rows[0].detail_images, ['products/d1.jpg'])
+})
+
 console.log(`\n모든 테스트 통과 (${passed}개)`)
 await db.close()

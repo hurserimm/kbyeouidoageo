@@ -49,9 +49,6 @@ function Header() {
           <Wordmark />
         </Link>
         <nav className="flex items-center gap-1" aria-label="주요 메뉴">
-          <NavLink to="/market" className={nav}>
-            MARKET
-          </NavLink>
           <NavLink to="/about" className={nav}>
             ABOUT
           </NavLink>

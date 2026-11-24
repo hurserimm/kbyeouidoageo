@@ -21,7 +21,7 @@ export default function Cart() {
 
   // 판매 중지/삭제된 상품은 장바구니에서 자동으로 제거
   useEffect(() => {
-    if (products) missing.forEach((id) => cart.remove(id))
+    if (products) missing.forEach((key) => cart.remove(key))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [products, missing.join()])
 
@@ -60,8 +60,8 @@ export default function Cart() {
         <>
           <ul className="mt-8 divide-y divide-line rounded-3xl border border-line bg-white">
             {rows.map((r) => (
-              <li key={r.product.id} className="flex gap-4 p-4 sm:p-5">
-                <Link to={`/market/${r.product.id}`} className="h-24 w-24 shrink-0 overflow-hidden rounded-2xl border border-line sm:h-28 sm:w-28">
+              <li key={r.key} className="flex gap-4 p-4 sm:p-5">
+                <Link to={`/market/${r.product.id}`} className="h-24 w-24 shrink-0 overflow-hidden rounded-2xl border border-line bg-white sm:h-28 sm:w-28">
                   <ProductImage path={r.product.images[0]} name={r.product.name} />
                 </Link>
                 <div className="flex min-w-0 flex-1 flex-col">
@@ -70,6 +70,11 @@ export default function Cart() {
                       <Link to={`/market/${r.product.id}`} className="font-bold hover:underline">
                         {r.product.name}
                       </Link>
+                      {r.option && (
+                        <p className="mt-0.5">
+                          <span className="badge bg-cream-deep text-ink">옵션: {r.option.name}</span>
+                        </p>
+                      )}
                       <p className="text-sm text-ink-mute">
                         {won(r.product.price)} · 1명당 최대 {r.product.max_per_child}개
                       </p>
@@ -77,28 +82,28 @@ export default function Cart() {
                     <button
                       type="button"
                       className="-mr-2 -mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-mute hover:bg-cream hover:text-ink"
-                      onClick={() => cart.remove(r.product.id)}
-                      aria-label={`${r.product.name} 삭제`}
+                      onClick={() => cart.remove(r.key)}
+                      aria-label={`${r.product.name}${r.option ? ` (${r.option.name})` : ''} 삭제`}
                     >
                       <XIcon />
                     </button>
                   </div>
                   <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3">
-                    {r.max > 0 ? (
+                    {r.problem === '품절' ? (
+                      <span className="badge bg-berry text-white">{settings.soldOutLabel}</span>
+                    ) : (
                       <QuantityStepper
                         value={Math.min(r.quantity, Math.max(r.max, 1))}
-                        max={r.max}
-                        onChange={(n) => cart.setQuantity(r.product.id, n)}
+                        max={Math.max(r.max, 1)}
+                        onChange={(n) => cart.setQuantity(r.key, n)}
                         label={`${r.product.name} 수량`}
                       />
-                    ) : (
-                      <span className="badge bg-berry text-white">{settings.soldOutLabel}</span>
                     )}
                     {r.problem && (
                       <span className="text-sm font-bold text-berry">
                         {r.problem}
                         {r.max > 0 && (
-                          <button type="button" className="ml-2 underline" onClick={() => cart.setQuantity(r.product.id, r.max)}>
+                          <button type="button" className="ml-2 underline" onClick={() => cart.setQuantity(r.key, r.max)}>
                             {r.max}개로 맞추기
                           </button>
                         )}

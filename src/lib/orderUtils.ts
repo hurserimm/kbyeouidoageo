@@ -1,4 +1,4 @@
-import { CLASS_NAMES, ORDER_STATUS_LABEL, type AdminOrder } from './types'
+import { CLASS_NAMES, ORDER_STATUS_LABEL, itemLabel, type AdminOrder } from './types'
 
 /**
  * 유아 구분 라벨.
@@ -24,12 +24,19 @@ export function childLabels(orders: AdminOrder[]): Map<string, string> {
 export const childLabel = (o: AdminOrder, labels: Map<string, string>) =>
   o.personal_data_purged_at ? '(삭제됨)' : (o.child_key && labels.get(o.child_key)) || o.child_name || '-'
 
-export interface ProductTotal {
-  product_id: string
-  product_name: string
+export interface CountByClass {
   total: number
   byClass: Record<string, number>
 }
+
+export interface ProductTotal extends CountByClass {
+  product_id: string
+  product_name: string
+  /** 옵션 이름별 수량 (옵션 상품만) */
+  options: Map<string, CountByClass>
+}
+
+const emptyCount = (): CountByClass => ({ total: 0, byClass: Object.fromEntries(CLASS_NAMES.map((c) => [c, 0])) })
 
 /** 상품별 · 학급별 주문 수량 (취소 제외) */
 export function productTotals(orders: AdminOrder[]): ProductTotal[] {
@@ -37,14 +44,15 @@ export function productTotals(orders: AdminOrder[]): ProductTotal[] {
   for (const o of orders) {
     if (o.status === 'cancelled') continue
     for (const it of o.order_items) {
-      const t = map.get(it.product_id) ?? {
-        product_id: it.product_id,
-        product_name: it.product_name,
-        total: 0,
-        byClass: Object.fromEntries(CLASS_NAMES.map((c) => [c, 0])),
-      }
+      const t = map.get(it.product_id) ?? { product_id: it.product_id, product_name: it.product_name, options: new Map(), ...emptyCount() }
       t.total += it.quantity
       t.byClass[o.class_name] = (t.byClass[o.class_name] ?? 0) + it.quantity
+      if (it.option_name) {
+        const oc = t.options.get(it.option_name) ?? emptyCount()
+        oc.total += it.quantity
+        oc.byClass[o.class_name] = (oc.byClass[o.class_name] ?? 0) + it.quantity
+        t.options.set(it.option_name, oc)
+      }
       map.set(it.product_id, t)
     }
   }
@@ -65,17 +73,25 @@ export async function downloadOrdersExcel(orders: AdminOrder[], allOrders: Admin
       유아이름: childLabel(o, labels),
       상태: ORDER_STATUS_LABEL[o.status],
       상품명: it.product_name,
+      옵션: it.option_name ?? '',
       수량: it.quantity,
       단가: it.unit_price,
       메모: o.admin_memo,
     })),
   )
 
-  const totals = productTotals(orders).map((t) => ({
-    상품명: t.product_name,
-    ...Object.fromEntries(CLASS_NAMES.map((c) => [c, t.byClass[c] ?? 0])),
-    합계: t.total,
-  }))
+  const totals = productTotals(orders).flatMap((t) => [
+    {
+      상품명: t.product_name,
+      ...Object.fromEntries(CLASS_NAMES.map((c) => [c, t.byClass[c] ?? 0])),
+      합계: t.total,
+    },
+    ...[...t.options].map(([name, oc]) => ({
+      상품명: `  └ ${name}`,
+      ...Object.fromEntries(CLASS_NAMES.map((c) => [c, oc.byClass[c] ?? 0])),
+      합계: oc.total,
+    })),
+  ])
 
   // 유아별 수령 목록 (취소 제외, 같은 유아의 여러 주문 합산)
   const perChild = new Map<string, { 학급: string; 유아이름: string; items: Map<string, number> }>()
@@ -83,7 +99,7 @@ export async function downloadOrdersExcel(orders: AdminOrder[], allOrders: Admin
     if (o.status === 'cancelled') continue
     const key = o.child_key ?? o.id
     const row = perChild.get(key) ?? { 학급: o.class_name, 유아이름: childLabel(o, labels), items: new Map() }
-    for (const it of o.order_items) row.items.set(it.product_name, (row.items.get(it.product_name) ?? 0) + it.quantity)
+    for (const it of o.order_items) row.items.set(itemLabel(it), (row.items.get(itemLabel(it)) ?? 0) + it.quantity)
     perChild.set(key, row)
   }
   const children = [...perChild.values()]
@@ -102,7 +118,7 @@ export async function downloadOrdersExcel(orders: AdminOrder[], allOrders: Admin
     ws['!cols'] = widths.map((wch) => ({ wch }))
     XLSX.utils.book_append_sheet(wb, ws, name)
   }
-  add(detail, '주문내역', [14, 20, 8, 12, 9, 24, 6, 6, 24])
+  add(detail, '주문내역', [14, 20, 8, 12, 9, 24, 12, 6, 6, 24])
   add(totals, '상품별 집계', [24, 8, 8, 8, 8, 8])
   add(children, '유아별 수령목록', [8, 12, 50, 8, 10])
 

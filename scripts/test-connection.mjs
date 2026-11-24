@@ -74,6 +74,16 @@ for (const t of ['categories', 'products', 'play_records']) {
   if (error?.code === 'PGRST202') fail('주문 삭제 · 초기화 함수가 없습니다.', 'SQL Editor 에서 supabase/migrations/20261124000000_delete_orders.sql 을 실행하세요.')
   else ok('주문 삭제 · 초기화 함수(admin_delete_orders / admin_reset_all_orders) 설치됨')
 }
+{
+  const optHint = 'SQL Editor 에서 supabase/migrations/20261125000000_product_options.sql 을 실행하세요.'
+  const { error } = await sb.from('products').select('id, detail_images, product_options(id)').limit(1)
+  if (error) fail(`상품 옵션 · 상세 사진 확인 실패: ${error.message}`, optHint)
+  else {
+    const r = await sb.rpc('admin_save_product_options', { p_product_id: '00000000-0000-0000-0000-000000000000', p_options: [] })
+    if (r.error?.code === 'PGRST202') fail('상품 옵션 저장 함수가 없습니다.', optHint)
+    else ok('상품 옵션 · 상세페이지 사진 (product_options / detail_images) 설치됨')
+  }
+}
 
 console.log('\n[4] 보안 규칙 (비로그인 보호자 기준)')
 if (schemaMissing) {
