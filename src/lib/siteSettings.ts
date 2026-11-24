@@ -1,6 +1,7 @@
 import { IS_DEMO } from './config'
 import { supabase } from './supabase'
 import { toAppError } from './errors'
+import type { ButtonItem, LinkItem } from './pages'
 
 export interface LabelValue {
   label: string
@@ -22,6 +23,21 @@ export interface ShowcaseItem {
   image: string | null
 }
 
+/** 홈 화면 칸 (맨 위 큰 제목 영역 아래에 이 순서대로) */
+export type HomeSectionId = 'info' | 'pick' | 'quotes' | 'showcase' | 'intro'
+export interface HomeSection {
+  id: HomeSectionId
+  visible: boolean
+}
+export const HOME_SECTION_LABEL: Record<HomeSectionId, string> = {
+  info: '안내 칸 (일정 · 가격 등)',
+  pick: '추천 상품',
+  quotes: '책 명언 사진',
+  showcase: '이런 물건을 팔아요! (구경용)',
+  intro: '소개 박스',
+}
+const HOME_SECTION_IDS = Object.keys(HOME_SECTION_LABEL) as HomeSectionId[]
+
 /** 관리자가 '사이트 설정'에서 바꿀 수 있는 모든 문구 · 이미지 · 색상 */
 export interface SiteSettings {
   // 기본 정보
@@ -37,14 +53,19 @@ export interface SiteSettings {
   heroTitle: string
   heroDescription: string
   heroImage: string | null
-  heroPrimaryLabel: string
-  heroSecondaryLabel: string
   infoItems: LabelValue[]
   pickEyebrow: string
   pickTitle: string
+  pickButtonLabel: string
   introTitle: string
   introBody: string
   introImage: string | null
+  introLinkLabel: string
+  // 메뉴 · 버튼 · 홈 화면 순서
+  navItems: LinkItem[]
+  heroButtons: ButtonItem[]
+  footerLinks: LinkItem[]
+  homeSections: HomeSection[]
   // 아이들이 만든 책 명언 (사진 모음)
   quotesEyebrow: string
   quotesTitle: string
@@ -101,8 +122,6 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   heroDescription:
     '아이들이 직접 고르고 만들고 준비한 물건들을 소개해요. 마음에 드는 물건을 미리 주문하면 행사 날 아이 손에 전해 드려요.',
   heroImage: null,
-  heroPrimaryLabel: '상품 보러 가기',
-  heroSecondaryLabel: '전시회 이야기',
   infoItems: [
     { label: '언제', value: '2026년 12월 3일(목) ~ 4일(금)' },
     { label: '가격', value: '모든 상품 0원 · 결제 없음' },
@@ -110,7 +129,20 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   ],
   pickEyebrow: 'PICK',
   pickTitle: '아이들이 추천해요',
-  introTitle: '보고, 고르고,\n사는 즐거움',
+  pickButtonLabel: '전체 상품 보기',
+  introLinkLabel: '준비 과정 보기',
+  navItems: [{ label: 'ABOUT', to: '/about' }],
+  heroButtons: [
+    { label: '상품 보러 가기', to: '/market', style: 'primary' },
+    { label: '전시회 이야기', to: '/about', style: 'ghost' },
+  ],
+  footerLinks: [
+    { label: '상품 보기', to: '/market' },
+    { label: '주문 조회 · 취소', to: '/order/lookup' },
+    { label: '개인정보 수집·이용 안내', to: '/privacy' },
+  ],
+  homeSections: HOME_SECTION_IDS.map((id) => ({ id, visible: true })),
+  introTitle:'보고, 고르고,\n사는 즐거움',
   introBody:
     '‘보고사고전시회’는 아거반과 라무반 친구들이 시장 놀이에서 출발해 직접 기획한 작은 전시회이자 가게예요. 어떤 물건을 팔지, 몇 개를 만들지, 가격표는 어떻게 붙일지 모두 아이들이 함께 정했어요.',
   introImage: null,
@@ -179,6 +211,26 @@ export function mergeSettings(raw: unknown): SiteSettings {
     else if (Array.isArray(d)) out[k] = Array.isArray(v) ? v : d
     else if (d === null || typeof d === typeof v) out[k] = v
   }
+
+  // 예전 설정(버튼 2개를 글자로만 저장)을 새 버튼 목록으로 옮김
+  const old = r as Record<string, unknown>
+  if (!Array.isArray(old.heroButtons) && (typeof old.heroPrimaryLabel === 'string' || typeof old.heroSecondaryLabel === 'string')) {
+    const btns: ButtonItem[] = []
+    const first = typeof old.heroPrimaryLabel === 'string' ? old.heroPrimaryLabel : '상품 보러 가기'
+    const second = typeof old.heroSecondaryLabel === 'string' ? old.heroSecondaryLabel : '전시회 이야기'
+    if (first.trim()) btns.push({ label: first, to: '/market', style: 'primary' })
+    if (second.trim()) btns.push({ label: second, to: '/about', style: 'ghost' })
+    out.heroButtons = btns
+  }
+
+  // 홈 칸 순서: 모르는 칸은 빼고, 빠진 칸은 뒤에 붙임
+  const seen = new Set<HomeSectionId>()
+  const sections = (out.homeSections as HomeSection[])
+    .filter((x) => x && HOME_SECTION_IDS.includes(x.id) && !seen.has(x.id) && seen.add(x.id))
+    .map((x) => ({ id: x.id, visible: x.visible !== false }))
+  for (const id of HOME_SECTION_IDS) if (!seen.has(id)) sections.push({ id, visible: true })
+  out.homeSections = sections
+
   return out as unknown as SiteSettings
 }
 

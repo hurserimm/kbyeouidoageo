@@ -84,6 +84,11 @@ for (const t of ['categories', 'products', 'play_records']) {
     else ok('상품 옵션 · 상세페이지 사진 (product_options / detail_images) 설치됨')
   }
 }
+{
+  const { error } = await sb.from('custom_pages').select('id').limit(1)
+  if (error) fail(`관리자 페이지(custom_pages) 확인 실패: ${error.message}`, 'SQL Editor 에서 supabase/migrations/20261126000000_custom_pages.sql 을 실행하세요.')
+  else ok('관리자가 만드는 페이지 (custom_pages) 설치됨')
+}
 
 console.log('\n[4] 보안 규칙 (비로그인 보호자 기준)')
 if (schemaMissing) {

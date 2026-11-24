@@ -1,8 +1,11 @@
-import { Fragment } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { fetchCategories, fetchProducts } from '../lib/api'
 import { siteImageUrl } from '../lib/images'
 import { useSite } from '../lib/site'
+import type { HomeSectionId } from '../lib/siteSettings'
+import { cx } from '../lib/format'
+import { BUTTON_CLASS, SmartLink } from '../components/SmartLink'
 import { useAsync } from '../lib/useAsync'
 import { ProductCard } from '../components/ProductCard'
 import { ArrowRight } from '../components/Icons'
@@ -64,45 +67,14 @@ export default function Home() {
   const shown = [...featured, ...all.filter((p) => !p.is_featured)].slice(0, 4)
   const [introFirst, ...introRest] = s.introTitle.split('\n')
 
-  return (
-    <>
-      {/* HERO */}
-      <section className="bg-sun">
-        <div className="container-page grid items-center gap-8 py-12 sm:py-16 md:grid-cols-2 lg:py-24">
-          <div className="animate-rise">
-            {s.heroBadge && <p className="inline-block rounded-full bg-ink px-4 py-1.5 text-sm font-bold text-sun">{s.heroBadge}</p>}
-            <h1 className="mt-5 font-display text-6xl leading-[0.95] sm:text-7xl lg:text-8xl">
-              <HeroTitle text={s.heroTitle} />
-            </h1>
-            <p className="mt-6 text-lg font-bold sm:text-xl">{s.dates}</p>
-            <p className="mt-3 max-w-md whitespace-pre-line text-ink/80">{s.heroDescription}</p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link to="/market" className="btn-primary">
-                {s.heroPrimaryLabel} <ArrowRight />
-              </Link>
-              {s.heroSecondaryLabel && (
-                <Link to="/about" className="btn-ghost">
-                  {s.heroSecondaryLabel}
-                </Link>
-              )}
-            </div>
-          </div>
-          {s.heroImage ? (
-            // 올린 사진의 비율 그대로 (잘리지 않게)
-            <div className="mx-auto w-full max-w-md animate-rise [animation-delay:120ms]">
-              <img src={siteImageUrl(s.heroImage)} alt={s.eventName} className="mx-auto block h-auto max-h-[36rem] w-auto max-w-full rounded-[2.5rem]" />
-            </div>
-          ) : (
-            <div className="mx-auto aspect-square w-full max-w-md animate-rise [animation-delay:120ms]">
-              <HeroArt />
-            </div>
-          )}
-        </div>
-      </section>
+  const heroButtons = s.heroButtons.filter((b) => b.label.trim())
+  const visible = s.homeSections.filter((x) => x.visible)
 
-      {/* 일정 */}
-      {s.infoItems.length > 0 && (
-        <section className="container-page -mt-6 sm:-mt-8">
+  const sections: Record<HomeSectionId, (first: boolean) => ReactNode> = {
+    // 안내 칸 (일정 · 가격 등) — 맨 위 바로 아래에 있으면 살짝 겹쳐 보이게
+    info: (first) =>
+      s.infoItems.length > 0 && (
+        <section key="info" className={first ? 'container-page -mt-6 sm:-mt-8' : 'container-page mt-20'}>
           <div className="card grid gap-px overflow-hidden bg-line sm:grid-flow-col sm:auto-cols-fr">
             {s.infoItems.map((it, i) => (
               <div key={i} className="flex items-center gap-4 bg-white px-6 py-5">
@@ -115,16 +87,12 @@ export default function Home() {
             ))}
           </div>
         </section>
-      )}
+      ),
 
-      {/* 추천 상품 */}
-      <section className="container-page mt-20">
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <p className="text-sm font-extrabold tracking-widest text-sky">{s.pickEyebrow}</p>
-            <h2 className="section-title mt-1">{s.pickTitle}</h2>
-          </div>
-        </div>
+    pick: (first) => (
+      <section key="pick" className={cx('container-page', first ? 'mt-16' : 'mt-20')}>
+        <p className="text-sm font-extrabold tracking-widest text-sky">{s.pickEyebrow}</p>
+        <h2 className="section-title mt-1">{s.pickTitle}</h2>
         {products.loading ? (
           <Loading />
         ) : products.error ? (
@@ -138,21 +106,22 @@ export default function Home() {
             ))}
           </div>
         )}
-        <div className="mt-10 text-center">
-          <Link to="/market" className="btn-sun">
-            전체 상품 보기 <ArrowRight />
-          </Link>
-        </div>
+        {s.pickButtonLabel.trim() && (
+          <div className="mt-10 text-center">
+            <Link to="/market" className="btn-sun">
+              {s.pickButtonLabel} <ArrowRight />
+            </Link>
+          </div>
+        )}
       </section>
+    ),
 
-      {/* 아이들이 만든 책 명언 */}
-      <BookQuotes className="mt-24" />
+    quotes: (first) => <BookQuotes key="quotes" className={first ? 'mt-16' : 'mt-24'} />,
 
-      {/* 이런 물건을 팔아요! (구경용) */}
-      <Showcase className="mt-24" />
+    showcase: (first) => <Showcase key="showcase" className={first ? 'mt-16' : 'mt-24'} />,
 
-      {/* 소개 */}
-      <section className="container-page mt-24">
+    intro: (first) => (
+      <section key="intro" className={cx('container-page', first ? 'mt-16' : 'mt-24')}>
         <div
           className={
             s.introImage
@@ -173,13 +142,55 @@ export default function Home() {
           </h2>
           <div className="space-y-4 text-ink-soft">
             <p className="whitespace-pre-line">{s.introBody}</p>
-            <Link to="/about" className="inline-flex items-center gap-1 font-bold text-ink hover:underline">
-              준비 과정 보기 <ArrowRight />
-            </Link>
+            {s.introLinkLabel.trim() && (
+              <Link to="/about" className="inline-flex items-center gap-1 font-bold text-ink hover:underline">
+                {s.introLinkLabel} <ArrowRight />
+              </Link>
+            )}
           </div>
           <SiteImage path={s.introImage} alt="" className="h-auto w-full rounded-[2rem] md:col-span-2 lg:col-span-1" />
         </div>
       </section>
+    ),
+  }
+
+  return (
+    <>
+      {/* HERO (항상 맨 위) */}
+      <section className="bg-sun">
+        <div className="container-page grid items-center gap-8 py-12 sm:py-16 md:grid-cols-2 lg:py-24">
+          <div className="animate-rise">
+            {s.heroBadge && <p className="inline-block rounded-full bg-ink px-4 py-1.5 text-sm font-bold text-sun">{s.heroBadge}</p>}
+            <h1 className="mt-5 font-display text-6xl leading-[0.95] sm:text-7xl lg:text-8xl">
+              <HeroTitle text={s.heroTitle} />
+            </h1>
+            <p className="mt-6 text-lg font-bold sm:text-xl">{s.dates}</p>
+            <p className="mt-3 max-w-md whitespace-pre-line text-ink/80">{s.heroDescription}</p>
+            {heroButtons.length > 0 && (
+              <div className="mt-8 flex flex-wrap gap-3">
+                {heroButtons.map((b, i) => (
+                  <SmartLink key={i} to={b.to} className={BUTTON_CLASS[b.style] ?? 'btn-primary'}>
+                    {b.label} {b.style === 'primary' && <ArrowRight />}
+                  </SmartLink>
+                ))}
+              </div>
+            )}
+          </div>
+          {s.heroImage ? (
+            // 올린 사진의 비율 그대로 (잘리지 않게)
+            <div className="mx-auto w-full max-w-md animate-rise [animation-delay:120ms]">
+              <img src={siteImageUrl(s.heroImage)} alt={s.eventName} className="mx-auto block h-auto max-h-[36rem] w-auto max-w-full rounded-[2.5rem]" />
+            </div>
+          ) : (
+            <div className="mx-auto aspect-square w-full max-w-md animate-rise [animation-delay:120ms]">
+              <HeroArt />
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* 나머지 칸: 관리자 → 사이트 설정 → 메뉴 · 버튼 · 홈 화면 순서 에서 정한 순서 */}
+      {visible.map((x, i) => sections[x.id](i === 0))}
     </>
   )
 }

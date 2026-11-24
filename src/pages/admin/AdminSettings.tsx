@@ -4,6 +4,7 @@ import { SITE_BUCKET, removeImages, siteImageUrl } from '../../lib/images'
 import { useSite } from '../../lib/site'
 import {
   DEFAULT_SETTINGS,
+  HOME_SECTION_LABEL,
   fetchSiteSettings,
   saveSiteSettings,
   type FontScope,
@@ -15,6 +16,8 @@ import {
 import { cx } from '../../lib/format'
 import { Alert, ErrorBox, Loading } from '../../components/States'
 import { ImageListEditor } from './ImageListEditor'
+import { LinkListEditor } from './LinkEditors'
+import { adminListPages, type CustomPage } from '../../lib/pages'
 
 type K = keyof SiteSettings
 type TextKey = { [P in K]: SiteSettings[P] extends string ? P : never }[K]
@@ -42,10 +45,11 @@ const allImages = (s: SiteSettings) => [
 const SECTIONS: { id: string; title: string; keys: K[] }[] = [
   { id: 'basic', title: '기본 정보', keys: ['eventName', 'hosts', 'dates', 'retention'] },
   { id: 'design', title: '디자인 (로고 · 색상 · 폰트)', keys: ['logoText', 'logoImage', 'colors', 'fontScope'] },
+  { id: 'menu', title: '메뉴 · 버튼 · 홈 화면 순서', keys: ['navItems', 'heroButtons', 'homeSections', 'footerLinks'] },
   {
     id: 'home',
     title: '홈 화면',
-    keys: ['heroImage', 'heroBadge', 'heroTitle', 'heroDescription', 'heroPrimaryLabel', 'heroSecondaryLabel', 'infoItems', 'pickEyebrow', 'pickTitle', 'introTitle', 'introBody', 'introImage'],
+    keys: ['heroImage', 'heroBadge', 'heroTitle', 'heroDescription', 'infoItems', 'pickEyebrow', 'pickTitle', 'pickButtonLabel', 'introTitle', 'introBody', 'introImage', 'introLinkLabel'],
   },
   { id: 'quotes', title: '책 명언 (아이들이 만든 사진 모음)', keys: ['quotesEyebrow', 'quotesTitle', 'quotesDescription', 'quoteItems'] },
   {
@@ -95,8 +99,11 @@ export default function AdminSettings() {
   const [loadError, setLoadError] = useState<unknown>(null)
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState<{ tone: 'error' | 'success'; text: string } | null>(null)
+  const [pages, setPages] = useState<CustomPage[]>([])
 
   useEffect(() => {
+    // 링크로 고를 수 있는 '내가 만든 페이지' (SQL 미실행이면 빈 목록)
+    adminListPages().then(setPages).catch(() => setPages([]))
     fetchSiteSettings()
       .then((s) => {
         setInitial(s)
@@ -285,8 +292,54 @@ export default function AdminSettings() {
       case 'heroBadge': return text(k, '대표 문구 위 작은 배지')
       case 'heroTitle': return text(k, '큰 제목', { multiline: true, hint: '줄바꿈한 대로 보여요. 마지막 줄은 외곽선 글씨가 돼요.' })
       case 'heroDescription': return text(k, '큰 제목 아래 설명', { multiline: true })
-      case 'heroPrimaryLabel': return text(k, '첫 번째 버튼 (MARKET으로)')
-      case 'heroSecondaryLabel': return text(k, '두 번째 버튼 (ABOUT으로)', { hint: '비워 두면 버튼이 숨겨져요.' })
+      case 'pickButtonLabel': return text(k, '추천 상품 아래 버튼 (MARKET으로)', { hint: '비워 두면 버튼이 숨겨져요.' })
+      case 'introLinkLabel': return text(k, '소개 박스 링크 (ABOUT으로)', { hint: '비워 두면 링크가 숨겨져요.' })
+      case 'navItems':
+        return (
+          <Field key={k} label="맨 위 메뉴" hint="오른쪽 장바구니 아이콘은 항상 보여요. 휴대폰에서 메뉴가 많으면 옆으로 밀어서 볼 수 있어요.">
+            <LinkListEditor value={form.navItems} onChange={(v) => set('navItems', v)} pages={pages} noun="메뉴" max={8} newItem={() => ({ label: '', to: '/market' })} />
+          </Field>
+        )
+      case 'heroButtons':
+        return (
+          <Field key={k} label="홈 맨 위 버튼" hint="홈 화면 큰 제목 아래에 보이는 버튼이에요. 모두 지우면 버튼이 없어요.">
+            <LinkListEditor value={form.heroButtons} onChange={(v) => set('heroButtons', v)} pages={pages} withStyle noun="버튼" max={6}
+              newItem={() => ({ label: '', to: '/market', style: 'ghost' })} />
+          </Field>
+        )
+      case 'footerLinks':
+        return (
+          <Field key={k} label="맨 아래 링크" hint="모든 화면 맨 아래(푸터)에 보여요. '교사용' 링크는 항상 있어요.">
+            <LinkListEditor value={form.footerLinks} onChange={(v) => set('footerLinks', v)} pages={pages} noun="링크" max={10} newItem={() => ({ label: '', to: '/' })} />
+          </Field>
+        )
+      case 'homeSections': {
+        const list = form.homeSections
+        const update = (next: typeof list) => set('homeSections', next)
+        return (
+          <Field key={k} label="홈 화면 칸 순서 · 보이기" hint="맨 위 큰 제목 영역 아래에 이 순서대로 보여요. 체크를 끄면 숨겨져요. (내용은 그대로 남아요)">
+            <div className="space-y-2">
+              {list.map((x, i) => (
+                <div key={x.id} className={cx('flex items-center gap-3 rounded-2xl p-2 pl-4', x.visible ? 'bg-cream' : 'bg-cream/40 text-ink-mute')}>
+                  <label className="flex flex-1 cursor-pointer items-center gap-3 font-bold">
+                    <input type="checkbox" className="h-5 w-5 accent-ink" checked={x.visible}
+                      onChange={(e) => update(list.map((y, j) => (j === i ? { ...y, visible: e.target.checked } : y)))} />
+                    <span>
+                      <span className="mr-2 text-xs tabular-nums text-ink-mute">{i + 1}</span>
+                      {HOME_SECTION_LABEL[x.id]}
+                    </span>
+                    {!x.visible && <span className="badge bg-line text-ink-soft">숨김</span>}
+                  </label>
+                  <button type="button" className="rounded-full px-2 py-1 text-sm hover:bg-white disabled:opacity-30" disabled={i === 0} aria-label={`${HOME_SECTION_LABEL[x.id]} 위로`}
+                    onClick={() => { const n = [...list]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; update(n) }}>↑</button>
+                  <button type="button" className="rounded-full px-2 py-1 text-sm hover:bg-white disabled:opacity-30" disabled={i === list.length - 1} aria-label={`${HOME_SECTION_LABEL[x.id]} 아래로`}
+                    onClick={() => { const n = [...list]; [n[i + 1], n[i]] = [n[i], n[i + 1]]; update(n) }}>↓</button>
+                </div>
+              ))}
+            </div>
+          </Field>
+        )
+      }
       case 'infoItems': return pairList(k, '안내 칸 (일정 · 가격 등)', '제목', '내용')
       case 'pickEyebrow': return text(k, '추천 상품 작은 제목')
       case 'pickTitle': return text(k, '추천 상품 제목')
@@ -375,8 +428,14 @@ export default function AdminSettings() {
   }
 
   const onSave = async () => {
-    setSaving(true)
     setMsg(null)
+    const links = [...form.navItems, ...form.heroButtons, ...form.footerLinks].filter((l) => l.label.trim())
+    const bad = links.find((l) => !/^(\/(?!\/)|https?:\/\/.+)/i.test(l.to.trim()))
+    if (bad) {
+      setMsg({ tone: 'error', text: `‘${bad.label}’이(가) 갈 다른 사이트 주소를 https:// 로 시작하게 적어 주세요.` })
+      return
+    }
+    setSaving(true)
     try {
       await saveSiteSettings(form)
       // 교체 · 삭제된 이미지는 저장소에서도 정리

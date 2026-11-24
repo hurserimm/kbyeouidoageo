@@ -7,6 +7,7 @@ import { cx } from '../lib/format'
 import { BagIcon } from './Icons'
 import { SiteLogo, Wordmark } from './Logo'
 import { SiteImage } from './SiteImage'
+import { SmartLink, SmartNavLink } from './SmartLink'
 
 export function DemoBanner() {
   if (!IS_DEMO) return null
@@ -19,6 +20,7 @@ export function DemoBanner() {
 
 function Header() {
   const { count } = useCart()
+  const { settings } = useSite()
   const location = useLocation()
   const navigate = useNavigate()
   const clicks = useRef<number[]>([])
@@ -35,27 +37,33 @@ function Header() {
     }
   }
 
-  const nav = ({ isActive }: { isActive: boolean }) =>
+  const nav = (isActive: boolean) =>
     cx(
-      'whitespace-nowrap rounded-full px-2.5 py-2 text-sm font-extrabold tracking-wide transition sm:px-4',
+      'shrink-0 whitespace-nowrap rounded-full px-2.5 py-2 text-sm font-extrabold tracking-wide transition sm:px-4',
       isActive ? 'bg-ink text-white' : 'hover:bg-cream-deep',
     )
+  const items = settings.navItems.filter((it) => it.label.trim())
 
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-cream/90 backdrop-blur">
       <div className="container-page flex h-16 items-center justify-between gap-2 sm:h-20">
-        <Link to="/" onClick={onLogoClick} className="flex min-w-0 items-center gap-2 select-none" aria-label="홈으로">
+        <Link to="/" onClick={onLogoClick} className="flex min-w-0 shrink items-center gap-2 select-none" aria-label="홈으로">
           <SiteLogo className="h-8 w-8 shrink-0 sm:h-9 sm:w-9" />
           <Wordmark />
         </Link>
-        <nav className="flex items-center gap-1" aria-label="주요 메뉴">
-          <NavLink to="/about" className={nav}>
-            ABOUT
-          </NavLink>
+        <nav className="flex min-w-0 items-center gap-1" aria-label="주요 메뉴">
+          {/* 메뉴가 많으면 옆으로 밀어서 볼 수 있음 (관리자 → 사이트 설정 → 메뉴 · 버튼) */}
+          <div className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
+            {items.map((it, i) => (
+              <SmartNavLink key={i} to={it.to} className={nav}>
+                {it.label}
+              </SmartNavLink>
+            ))}
+          </div>
           <NavLink
             to="/cart"
             className={({ isActive }) =>
-              cx('relative ml-1 flex h-11 w-11 items-center justify-center rounded-full transition', isActive ? 'bg-ink text-white' : 'hover:bg-cream-deep')
+              cx('relative ml-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition', isActive ? 'bg-ink text-white' : 'hover:bg-cream-deep')
             }
             aria-label={`장바구니 (${count}개)`}
           >
@@ -84,9 +92,13 @@ function Footer() {
           <p>{settings.dates}</p>
         </div>
         <div className="flex flex-col gap-2">
-          <Link to="/market" className="hover:text-ink">상품 보기</Link>
-          <Link to="/order/lookup" className="hover:text-ink">주문 조회 · 취소</Link>
-          <Link to="/privacy" className="hover:text-ink">개인정보 수집·이용 안내</Link>
+          {settings.footerLinks
+            .filter((it) => it.label.trim())
+            .map((it, i) => (
+              <SmartLink key={i} to={it.to} className="w-fit hover:text-ink">
+                {it.label}
+              </SmartLink>
+            ))}
         </div>
         <div className="flex flex-col gap-2 sm:items-end">
           <p>{settings.footerNote}</p>

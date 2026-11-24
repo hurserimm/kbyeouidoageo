@@ -55,6 +55,10 @@ export function errorMessage(err: unknown): string {
       return `옵션 ${name}은(는) 이미 ${e.hint ?? ''}개 주문되어 그보다 적게 할 수 없어요.`
     case 'DUPLICATE_OPTION':
       return '같은 이름의 옵션이 있어요. 옵션 이름을 서로 다르게 적어 주세요.'
+    case 'DUPLICATE_SLUG':
+      return '같은 주소를 쓰는 페이지가 이미 있어요. 다른 주소를 적어 주세요.'
+    case 'INVALID_SLUG':
+      return '페이지 주소는 영어 소문자 · 숫자 · - 만 쓸 수 있어요. (예: our-works)'
     case 'INVALID_OPTIONS':
       return '옵션 이름(1~50자)과 재고(0 이상)를 확인해 주세요.'
     case 'FK_PRODUCT_IN_USE':

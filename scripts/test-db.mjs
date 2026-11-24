@@ -436,5 +436,27 @@ await test('옵션 없는 상품은 예전처럼 주문 가능 + 상세 사진 �
   assert.deepEqual(u.rows[0].detail_images, ['products/d1.jpg'])
 })
 
+console.log('\n[관리자가 만드는 페이지]')
+await test('보호자 / 관리자 아닌 교사는 페이지를 만들거나 고칠 수 없음', async () => {
+  await rejects(anon(`insert into public.custom_pages (slug, title) values ('hack', '해킹')`), /permission denied/)
+  await rejects(teacher(`insert into public.custom_pages (slug, title) values ('hack', '해킹')`), /row-level security/)
+})
+await test('관리자는 페이지를 만들고, 공개한 페이지만 보호자에게 보임', async () => {
+  const blocks = JSON.stringify([{ type: 'heading', text: '작품' }, { type: 'button', label: '상품 보기', to: '/market' }])
+  await admin(`insert into public.custom_pages (slug, title, blocks, is_published) values ('works', '작품 소개', $1::jsonb, true), ('draft', '준비 중', '[]', false)`, [blocks])
+  const r = await anon(`select slug, blocks from public.custom_pages order by slug`)
+  assert.deepEqual(r.rows.map((x) => x.slug), ['works'])
+  assert.equal(r.rows[0].blocks[1].to, '/market')
+  const t = await teacher(`update public.custom_pages set title = 'x' returning id`)
+  assert.equal(t.rows.length, 0)
+  await rejects(anon(`delete from public.custom_pages`), /permission denied/)
+})
+await test('페이지 주소는 영문 소문자 · 숫자 · - 만, 겹치면 안 됨', async () => {
+  await rejects(admin(`insert into public.custom_pages (slug, title) values ('Bad Slug', 'x')`), /check constraint/)
+  await rejects(admin(`insert into public.custom_pages (slug, title) values ('works', 'x')`), /unique|duplicate/)
+  const d = await admin(`delete from public.custom_pages where slug = 'draft' returning id`)
+  assert.equal(d.rows.length, 1)
+})
+
 console.log(`\n모든 테스트 통과 (${passed}개)`)
 await db.close()
