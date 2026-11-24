@@ -50,6 +50,16 @@ export default function Order() {
   const pinOk = /^\d{4}$/.test(pin)
   const valid = className !== '' && nameOk && pinOk && consent && !cartProblem
 
+  const resetForm = () => {
+    if (!confirm('입력한 학급 · 이름 · 확인번호 · 동의를 모두 지울까요? (장바구니는 그대로예요)')) return
+    setClassName('')
+    setChildName('')
+    setPin('')
+    setConsent(false)
+    setTouched(false)
+    setSubmitError(null)
+  }
+
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
     setTouched(true)
@@ -201,9 +211,14 @@ export default function Order() {
         </div>
       )}
 
-      <button type="submit" className="btn-primary mt-6 w-full py-4 text-lg" disabled={submitting || cartProblem}>
-        {submitting ? '주문을 보내는 중…' : '주문 확정'}
-      </button>
+      <div className="mt-6 flex gap-2">
+        <button type="button" className="btn-ghost shrink-0 py-4" onClick={resetForm} disabled={submitting}>
+          초기화
+        </button>
+        <button type="submit" className="btn-primary flex-1 py-4 text-lg" disabled={submitting || cartProblem}>
+          {submitting ? '주문을 보내는 중…' : '주문 확정'}
+        </button>
+      </div>
     </form>
   )
 }

@@ -8,6 +8,8 @@ import { ProductCard } from '../components/ProductCard'
 import { ArrowRight } from '../components/Icons'
 import { ErrorBox, Loading } from '../components/States'
 import { Lines } from '../components/Lines'
+import { Showcase } from '../components/Showcase'
+import { SiteImage } from '../components/SiteImage'
 
 const v = (name: string) => ({ fill: `var(--color-${name})` })
 
@@ -99,9 +101,12 @@ export default function Home() {
         <section className="container-page -mt-6 sm:-mt-8">
           <div className="card grid gap-px overflow-hidden bg-line sm:grid-flow-col sm:auto-cols-fr">
             {s.infoItems.map((it, i) => (
-              <div key={i} className="bg-white px-6 py-5">
-                <p className="text-xs font-bold text-ink-mute">{it.label}</p>
-                <p className="mt-1 font-bold">{it.value}</p>
+              <div key={i} className="flex items-center gap-4 bg-white px-6 py-5">
+                <SiteImage path={it.image} className="h-12 w-12 shrink-0 rounded-2xl" />
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-ink-mute">{it.label}</p>
+                  <p className="mt-1 font-bold">{it.value}</p>
+                </div>
               </div>
             ))}
           </div>
@@ -139,9 +144,18 @@ export default function Home() {
         </div>
       </section>
 
+      {/* 이런 물건을 팔아요! (구경용) */}
+      <Showcase className="mt-24" />
+
       {/* 소개 */}
       <section className="container-page mt-24">
-        <div className="grid gap-8 rounded-[2.5rem] bg-white p-8 sm:p-12 md:grid-cols-[1fr_1.4fr] md:items-center">
+        <div
+          className={
+            s.introImage
+              ? 'grid gap-8 rounded-[2.5rem] bg-white p-8 sm:p-12 md:grid-cols-2 md:items-center lg:grid-cols-[1fr_1.2fr_1fr]'
+              : 'grid gap-8 rounded-[2.5rem] bg-white p-8 sm:p-12 md:grid-cols-[1fr_1.4fr] md:items-center'
+          }
+        >
           <h2 className="section-title">
             {introRest.length > 0 ? (
               <>
@@ -159,6 +173,7 @@ export default function Home() {
               준비 과정 보기 <ArrowRight />
             </Link>
           </div>
+          <SiteImage path={s.introImage} alt="" className="aspect-square w-full rounded-[2rem] md:col-span-2 md:aspect-[16/9] lg:col-span-1 lg:aspect-square" />
         </div>
       </section>
     </>

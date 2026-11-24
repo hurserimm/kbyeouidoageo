@@ -8,6 +8,7 @@ import {
   saveSiteSettings,
   type FontScope,
   type LabelValue,
+  type ShowcaseItem,
   type SiteSettings,
   type TitleBody,
 } from '../../lib/siteSettings'
@@ -17,9 +18,25 @@ import { ImageListEditor } from './ImageListEditor'
 
 type K = keyof SiteSettings
 type TextKey = { [P in K]: SiteSettings[P] extends string ? P : never }[K]
-type ImageKey = 'logoImage' | 'heroImage' | 'soldOutImage'
+type ImageKey =
+  | 'logoImage'
+  | 'heroImage'
+  | 'introImage'
+  | 'marketImage'
+  | 'soldOutImage'
+  | 'aboutImage'
+  | 'orderCompleteImage'
+  | 'footerImage'
+  | 'recordsImage'
 
-const IMAGE_KEYS: ImageKey[] = ['logoImage', 'heroImage', 'soldOutImage']
+const IMAGE_KEYS: ImageKey[] = ['logoImage', 'heroImage', 'introImage', 'marketImage', 'soldOutImage', 'aboutImage', 'orderCompleteImage', 'footerImage', 'recordsImage']
+
+/** 설정에 쓰인 모든 사이트 이미지 경로 (저장 후 안 쓰는 이미지 정리용) */
+const allImages = (s: SiteSettings) => [
+  ...IMAGE_KEYS.map((k) => s[k]),
+  ...(s.showcaseItems ?? []).map((it) => it.image),
+  ...[...(s.infoItems ?? []), ...(s.aboutSteps ?? []), ...(s.aboutInfo ?? [])].map((it) => it.image),
+].filter((p): p is string => !!p)
 
 const SECTIONS: { id: string; title: string; keys: K[] }[] = [
   { id: 'basic', title: '기본 정보', keys: ['eventName', 'hosts', 'dates', 'retention'] },
@@ -27,11 +44,16 @@ const SECTIONS: { id: string; title: string; keys: K[] }[] = [
   {
     id: 'home',
     title: '홈 화면',
-    keys: ['heroImage', 'heroBadge', 'heroTitle', 'heroDescription', 'heroPrimaryLabel', 'heroSecondaryLabel', 'infoItems', 'pickEyebrow', 'pickTitle', 'introTitle', 'introBody'],
+    keys: ['heroImage', 'heroBadge', 'heroTitle', 'heroDescription', 'heroPrimaryLabel', 'heroSecondaryLabel', 'infoItems', 'pickEyebrow', 'pickTitle', 'introTitle', 'introBody', 'introImage'],
   },
-  { id: 'market', title: '상품 · 품절 표시', keys: ['marketTitle', 'marketDescription', 'limitNote', 'soldOutLabel', 'soldOutImage', 'soldOutButton'] },
-  { id: 'about', title: 'ABOUT 화면', keys: ['aboutTitle', 'aboutIntro', 'aboutStepsTitle', 'aboutSteps', 'aboutInfoTitle', 'aboutInfo'] },
-  { id: 'etc', title: '주문 완료 · 푸터 · 놀이기록', keys: ['orderCompleteTitle', 'orderCompleteMessage', 'footerTagline', 'footerNote', 'recordsTitle', 'recordsDescription'] },
+  {
+    id: 'showcase',
+    title: '이런 물건을 팔아요! (구경용)',
+    keys: ['showcaseEyebrow', 'showcaseTitle', 'showcaseDescription', 'showcaseBadge', 'showcaseItems'],
+  },
+  { id: 'market', title: '상품 · 품절 표시', keys: ['marketTitle', 'marketDescription', 'marketImage', 'limitNote', 'soldOutLabel', 'soldOutImage', 'soldOutButton'] },
+  { id: 'about', title: 'ABOUT 화면', keys: ['aboutTitle', 'aboutIntro', 'aboutImage', 'aboutStepsTitle', 'aboutSteps', 'aboutInfoTitle', 'aboutInfo'] },
+  { id: 'etc', title: '주문 완료 · 푸터 · 놀이기록', keys: ['orderCompleteTitle', 'orderCompleteMessage', 'orderCompleteImage', 'footerTagline', 'footerNote', 'footerImage', 'recordsTitle', 'recordsDescription', 'recordsImage'] },
 ]
 
 const COLOR_LABELS: { key: keyof SiteSettings['colors']; label: string; hint: string }[] = [
@@ -128,7 +150,7 @@ export default function AdminSettings() {
 
   const image = (k: ImageKey, label: string, hint: string) => (
     <Field key={k} label={label}>
-      <div className="max-w-xs">
+      <div className="w-40">
         <ImageListEditor
           bucket={SITE_BUCKET}
           folder="site"
@@ -147,13 +169,24 @@ export default function AdminSettings() {
     const [ka, kb] = k === 'aboutSteps' ? (['title', 'body'] as const) : (['label', 'value'] as const)
     const update = (next: (LabelValue | TitleBody)[]) => set(k, next as SiteSettings[P])
     return (
-      <Field key={k} label={label} hint={hint}>
+      <Field key={k} label={label} hint={hint ?? '왼쪽 + 칸을 눌러 항목마다 사진을 넣을 수 있어요. (선택)'}>
         <div className="space-y-2">
           {list.map((item, i) => {
-            const rec = item as unknown as Record<string, string>
+            const rec = item as unknown as Record<string, string> & { image?: string | null }
             return (
               <div key={i} className="flex gap-2 rounded-2xl bg-cream p-2">
-                <div className="grid flex-1 gap-2 sm:grid-cols-[12rem_1fr]">
+                <div className="w-20 shrink-0 sm:w-24">
+                  <ImageListEditor
+                    bucket={SITE_BUCKET}
+                    folder="site"
+                    value={rec.image ? [rec.image] : []}
+                    onChange={(v) => update(list.map((x, j) => (j === i ? { ...x, image: v[0] ?? null } : x)))}
+                    resolveUrl={siteImageUrl}
+                    max={1}
+                    compact
+                  />
+                </div>
+                <div className="grid flex-1 content-start gap-2 sm:grid-cols-[12rem_1fr]">
                   <input className="field py-2" placeholder={a} value={rec[ka]} maxLength={100}
                     onChange={(e) => update(list.map((x, j) => (j === i ? { ...x, [ka]: e.target.value } : x)))} />
                   <textarea className="field min-h-11 py-2" rows={k === 'aboutSteps' ? 2 : 1} placeholder={b} value={rec[kb]} maxLength={1000}
@@ -179,6 +212,55 @@ export default function AdminSettings() {
     )
   }
 
+  const showcaseList = () => {
+    const list = form.showcaseItems
+    const update = (next: ShowcaseItem[]) => set('showcaseItems', next)
+    const change = (i: number, patch: Partial<ShowcaseItem>) => update(list.map((x, j) => (j === i ? { ...x, ...patch } : x)))
+    const move = (i: number, d: number) => {
+      const n = [...list]
+      ;[n[i], n[i + d]] = [n[i + d], n[i]]
+      update(n)
+    }
+    return (
+      <Field key="showcaseItems" label="전시 물건" hint="주문 버튼 없이 사진과 설명만 보여요. 홈 화면과 MARKET 아래쪽에 나와요. 모두 지우면 칸이 숨겨져요.">
+        <div className="space-y-3">
+          {list.map((it, i) => (
+            <div key={i} className="flex gap-3 rounded-2xl bg-cream p-3">
+              <div className="w-28 shrink-0 sm:w-32">
+                <ImageListEditor
+                  bucket={SITE_BUCKET}
+                  folder="showcase"
+                  value={it.image ? [it.image] : []}
+                  onChange={(v) => change(i, { image: v[0] ?? null })}
+                  resolveUrl={siteImageUrl}
+                  max={1}
+                  compact
+                />
+              </div>
+              <div className="grid flex-1 content-start gap-2">
+                <input className="field py-2" placeholder="물건 이름" aria-label={`전시 물건 ${i + 1} 이름`} value={it.title} maxLength={100}
+                  onChange={(e) => change(i, { title: e.target.value })} />
+                <textarea className="field min-h-16 py-2" rows={2} placeholder="짧은 설명 (선택)" aria-label={`전시 물건 ${i + 1} 설명`} value={it.body} maxLength={500}
+                  onChange={(e) => change(i, { body: e.target.value })} />
+              </div>
+              <div className="flex flex-col gap-1">
+                <button type="button" className="rounded-full px-2 py-1 text-sm hover:bg-white disabled:opacity-30" disabled={i === 0} aria-label="위로" onClick={() => move(i, -1)}>↑</button>
+                <button type="button" className="rounded-full px-2 py-1 text-sm hover:bg-white disabled:opacity-30" disabled={i === list.length - 1} aria-label="아래로" onClick={() => move(i, 1)}>↓</button>
+                <button type="button" className="rounded-full px-2 py-1 text-sm text-berry hover:bg-white" aria-label="삭제"
+                  onClick={() => update(list.filter((_, j) => j !== i))}>✕</button>
+              </div>
+            </div>
+          ))}
+          <button type="button" className="rounded-2xl border-2 border-dashed border-line px-4 py-2 text-sm font-bold text-ink-soft hover:border-ink"
+            disabled={list.length >= 24}
+            onClick={() => update([...list, { title: '', body: '', image: null }])}>
+            + 전시 물건 추가
+          </button>
+        </div>
+      </Field>
+    )
+  }
+
   const renderKey = (k: K): ReactNode => {
     switch (k) {
       case 'eventName': return text(k, '행사 이름', { hint: '브라우저 탭 제목, 푸터, 개인정보 안내에 쓰여요.' })
@@ -198,6 +280,17 @@ export default function AdminSettings() {
       case 'pickTitle': return text(k, '추천 상품 제목')
       case 'introTitle': return text(k, '소개 박스 제목', { multiline: true, hint: '두 번째 줄부터는 형광펜 강조로 보여요.' })
       case 'introBody': return text(k, '소개 박스 내용', { multiline: true })
+      case 'introImage': return image(k, '소개 박스 사진', '소개 박스 오른쪽에 보여요. (선택)')
+      case 'marketImage': return image(k, 'MARKET 배너 사진', 'MARKET 제목 옆(휴대폰에서는 아래)에 보여요. 가로로 긴 사진 추천. (선택)')
+      case 'aboutImage': return image(k, 'ABOUT 대표 사진', 'ABOUT 소개 글 옆에 크게 보여요. (선택)')
+      case 'orderCompleteImage': return image(k, '주문 완료 사진', '주문 완료 화면의 체크 표시 대신 보여요. (선택)')
+      case 'footerImage': return image(k, '푸터 사진', '모든 화면 맨 아래 행사 이름 위에 작게 보여요. (선택)')
+      case 'recordsImage': return image(k, '놀이기록 전시관 사진', '전시관 맨 위 제목 옆에 보여요. (선택)')
+      case 'showcaseEyebrow': return text(k, '작은 제목')
+      case 'showcaseTitle': return text(k, '제목')
+      case 'showcaseDescription': return text(k, '설명', { multiline: true })
+      case 'showcaseBadge': return text(k, '사진 위 작은 표시', { hint: '예) 구경해요, 전시만 해요. 비워 두면 표시하지 않아요.' })
+      case 'showcaseItems': return showcaseList()
       case 'marketTitle': return text(k, 'MARKET 제목')
       case 'marketDescription': return text(k, 'MARKET 설명', { multiline: true })
       case 'limitNote': return text(k, '상품 상세 구매 제한 안내', { multiline: true })
@@ -263,7 +356,8 @@ export default function AdminSettings() {
     try {
       await saveSiteSettings(form)
       // 교체 · 삭제된 이미지는 저장소에서도 정리
-      const unused = IMAGE_KEYS.map((k) => initial[k]).filter((p): p is string => !!p && !IMAGE_KEYS.some((k) => form[k] === p))
+      const keep = new Set(allImages(form))
+      const unused = allImages(initial).filter((p) => !keep.has(p))
       await removeImages(SITE_BUCKET, unused).catch(() => {})
       setInitial(form)
       site.reload()

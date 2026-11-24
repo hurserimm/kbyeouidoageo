@@ -8,6 +8,7 @@ import { useAsync } from '../lib/useAsync'
 import { useSite } from '../lib/site'
 import { ArrowLeft, XIcon } from '../components/Icons'
 import { Empty, ErrorBox, Loading } from '../components/States'
+import { SiteImage } from '../components/SiteImage'
 
 function Photo({ url, alt, className, onOpen }: { url?: string; alt: string; className?: string; onOpen?: () => void }) {
   if (!url) return <div className={`bg-cream-deep ${className ?? ''}`} aria-label={`${alt} (사진 없음)`} role="img" />
@@ -109,7 +110,8 @@ export default function PlayRecords() {
   return (
     <div className="pb-10">
       <section className="bg-ink text-white">
-        <div className="container-page py-14 sm:py-20">
+        <div className="container-page grid gap-10 py-14 sm:py-20 md:grid-cols-[1fr_auto] md:items-center">
+          <div className="min-w-0">
           <Link to="/" className="inline-flex items-center gap-1 text-sm font-bold text-white/60 hover:text-white">
             <ArrowLeft className="h-4 w-4" /> 상점으로
           </Link>
@@ -125,6 +127,8 @@ export default function PlayRecords() {
               ))}
             </nav>
           )}
+          </div>
+          <SiteImage path={settings.recordsImage} className="aspect-square w-full rounded-[2rem] md:w-72 lg:w-80" />
         </div>
       </section>
 

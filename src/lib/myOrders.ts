@@ -18,3 +18,12 @@ export function getRememberedOrders(): string[] {
     return []
   }
 }
+
+/** 이 기기에 기억된 주문번호 모두 지우기 (여러 보호자가 함께 쓰는 기기용) */
+export function clearRememberedOrders() {
+  try {
+    localStorage.removeItem(KEY)
+  } catch {
+    /* noop */
+  }
+}

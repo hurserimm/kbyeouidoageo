@@ -12,6 +12,7 @@ export function ImageListEditor({
   resolveUrl,
   max = 10,
   hint,
+  compact = false,
 }: {
   bucket: string
   folder: string
@@ -20,6 +21,8 @@ export function ImageListEditor({
   resolveUrl: (path: string) => string | undefined
   max?: number
   hint?: string
+  /** 안내 문구 숨김 (좁은 칸에 넣을 때) */
+  compact?: boolean
 }) {
   const input = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(0)
@@ -53,7 +56,7 @@ export function ImageListEditor({
 
   return (
     <div>
-      <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-5">
+      <div className={max === 1 ? 'grid grid-cols-1' : 'grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-5'}>
         {value.map((p, i) => (
           <div key={p} className="group relative aspect-square overflow-hidden rounded-2xl border border-line bg-cream">
             {resolveUrl(p) ? <img src={resolveUrl(p)} alt="" className="h-full w-full object-cover" /> : null}
@@ -70,7 +73,7 @@ export function ImageListEditor({
                 </button>
               ))}
             <div className="absolute inset-x-0 bottom-0 flex justify-between bg-gradient-to-t from-black/60 p-1.5">
-              <div className="flex gap-1">
+              <div className={max === 1 ? 'hidden' : 'flex gap-1'}>
                 <button type="button" className="rounded-full bg-white/90 p-1.5 disabled:opacity-30" onClick={() => move(i, -1)} disabled={i === 0} aria-label="앞으로">
                   <ArrowLeft className="h-3.5 w-3.5" />
                 </button>
@@ -96,7 +99,7 @@ export function ImageListEditor({
         )}
       </div>
       <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden onChange={(e) => onFiles(e.target.files)} />
-      <p className="mt-2 text-xs text-ink-mute">
+      <p className={compact ? 'sr-only' : 'mt-2 text-xs text-ink-mute'}>
         {hint ?? '‘대표로’를 누르면 그 사진이 상품 목록 · 홈에 보이는 대표 사진이 돼요.'} 사진은 자동으로 줄여서 올라가고, 위치정보(EXIF)는 지워져요.
       </p>
       {err && <p className="mt-1 text-sm font-semibold text-berry">{err}</p>}

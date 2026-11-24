@@ -105,6 +105,7 @@ export default function AdminRecordEdit() {
       <div className="card mt-4 space-y-5 p-6">
         <div>
           <span className="label">대표 사진</span>
+          <div className="w-48">
           <ImageListEditor
             bucket={RECORD_BUCKET}
             folder="records"
@@ -114,6 +115,7 @@ export default function AdminRecordEdit() {
             max={1}
             hint="전시관 맨 위에 크게 보이는 사진이에요."
           />
+          </div>
         </div>
         <div>
           <span className="label">추가 사진</span>

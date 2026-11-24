@@ -1,12 +1,17 @@
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useCart } from '../lib/cart'
+import { clearRememberedOrders } from '../lib/myOrders'
 import type { OrderSummary } from '../lib/types'
 import { useSite } from '../lib/site'
 import { Check } from '../components/Icons'
+import { SiteImage } from '../components/SiteImage'
 import { OrderSummaryView } from '../components/OrderSummaryView'
 import { Alert, Empty } from '../components/States'
 
 export default function OrderComplete() {
   const { settings } = useSite()
+  const navigate = useNavigate()
+  const cart = useCart()
   const order = (useLocation().state as { order?: OrderSummary } | null)?.order
 
   if (!order)
@@ -19,12 +24,29 @@ export default function OrderComplete() {
       </Empty>
     )
 
+  // 주문 내용을 확인한 뒤, 다음 사람이 같은 기기로 주문할 수 있도록 화면 · 기록을 비움
+  const resetAll = () => {
+    const message = [
+      '주문번호를 기록하셨나요?',
+      '초기화하면 이 화면의 주문 내용이 사라지고 처음 화면으로 돌아가요.',
+      '(주문은 그대로 접수되어 있어요)',
+    ].join('\n')
+    if (!order.demo && !confirm(message)) return
+    cart.clear()
+    clearRememberedOrders()
+    navigate('/', { replace: true, state: null })
+  }
+
   return (
     <div className="container-page max-w-2xl pt-12 sm:pt-16">
       <div className="text-center">
-        <div className="mx-auto flex h-16 w-16 animate-pop items-center justify-center rounded-full bg-sun">
-          <Check className="h-8 w-8" />
-        </div>
+        {settings.orderCompleteImage ? (
+          <SiteImage path={settings.orderCompleteImage} className="mx-auto h-32 w-32 animate-pop rounded-3xl" />
+        ) : (
+          <div className="mx-auto flex h-16 w-16 animate-pop items-center justify-center rounded-full bg-sun">
+            <Check className="h-8 w-8" />
+          </div>
+        )}
         <h1 className="section-title mt-5">{order.demo ? '데모 주문이 완료됐어요' : settings.orderCompleteTitle}</h1>
         <p className="mt-2 whitespace-pre-line text-ink-soft">
           {order.demo ? '데모 모드라 이 주문은 저장되지 않았어요.' : settings.orderCompleteMessage}
@@ -45,6 +67,9 @@ export default function OrderComplete() {
       )}
 
       <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+        <button type="button" className="btn-ghost flex-1" onClick={resetAll}>
+          초기화하고 처음으로
+        </button>
         <Link to="/market" className="btn-ghost flex-1">
           쇼핑 계속하기
         </Link>
@@ -54,6 +79,9 @@ export default function OrderComplete() {
           </Link>
         )}
       </div>
+      <p className="mt-3 text-center text-xs text-ink-mute">
+        여러 가족이 같은 기기로 주문한다면, 확인 후 <b>초기화</b>를 눌러 다음 분께 넘겨 주세요.
+      </p>
     </div>
   )
 }

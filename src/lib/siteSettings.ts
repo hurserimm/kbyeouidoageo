@@ -5,12 +5,22 @@ import { toAppError } from './errors'
 export interface LabelValue {
   label: string
   value: string
+  /** 선택: 함께 보일 사진 (site-assets 경로) */
+  image?: string | null
 }
 export interface TitleBody {
   title: string
   body: string
+  /** 선택: 함께 보일 사진 (site-assets 경로) */
+  image?: string | null
 }
 export type FontScope = 'all' | 'headings' | 'none'
+/** 판매하지 않는 구경용 물건 ('이런 물건을 팔아요!' 칸) */
+export interface ShowcaseItem {
+  title: string
+  body: string
+  image: string | null
+}
 
 /** 관리자가 '사이트 설정'에서 바꿀 수 있는 모든 문구 · 이미지 · 색상 */
 export interface SiteSettings {
@@ -34,9 +44,17 @@ export interface SiteSettings {
   pickTitle: string
   introTitle: string
   introBody: string
+  introImage: string | null
+  // 이런 물건을 팔아요! (구경용, 주문 불가)
+  showcaseEyebrow: string
+  showcaseTitle: string
+  showcaseDescription: string
+  showcaseBadge: string
+  showcaseItems: ShowcaseItem[]
   // MARKET · 상품
   marketTitle: string
   marketDescription: string
+  marketImage: string | null
   limitNote: string
   soldOutLabel: string
   soldOutImage: string | null
@@ -44,6 +62,7 @@ export interface SiteSettings {
   // ABOUT
   aboutTitle: string
   aboutIntro: string
+  aboutImage: string | null
   aboutStepsTitle: string
   aboutSteps: TitleBody[]
   aboutInfoTitle: string
@@ -51,12 +70,15 @@ export interface SiteSettings {
   // 주문 완료
   orderCompleteTitle: string
   orderCompleteMessage: string
+  orderCompleteImage: string | null
   // 푸터
   footerTagline: string
   footerNote: string
+  footerImage: string | null
   // 놀이기록
   recordsTitle: string
   recordsDescription: string
+  recordsImage: string | null
   // 디자인
   colors: { sun: string; cream: string; ink: string; sky: string; berry: string }
   fontScope: FontScope
@@ -86,8 +108,19 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   introTitle: '보고, 고르고,\n사는 즐거움',
   introBody:
     '‘보고사고전시회’는 아거반과 라무반 친구들이 시장 놀이에서 출발해 직접 기획한 작은 전시회이자 가게예요. 어떤 물건을 팔지, 몇 개를 만들지, 가격표는 어떻게 붙일지 모두 아이들이 함께 정했어요.',
+  introImage: null,
+  showcaseEyebrow: 'PREVIEW',
+  showcaseTitle: '이런 물건을 팔아요!',
+  showcaseDescription: '전시회에서 직접 만나 볼 수 있는 물건들이에요. 온라인 주문은 받지 않아요.',
+  showcaseBadge: '구경해요',
+  showcaseItems: [
+    { title: '우리 반 그림 액자', body: '아이들이 그린 그림을 액자에 담았어요.', image: null },
+    { title: '점토 친구들', body: '손으로 빚은 작은 동물 친구들이에요.', image: null },
+    { title: '나뭇잎 모빌', body: '산책길에서 모은 나뭇잎으로 만들었어요.', image: null },
+  ],
   marketTitle: '아이들이 준비한 물건',
   marketDescription: '모든 상품은 0원이에요. 유아 1명당 주문할 수 있는 수량이 정해져 있어요.',
+  marketImage: null,
   limitNote: '같은 유아 이름으로 이전에 주문한 수량도 함께 계산돼요.',
   soldOutLabel: 'SOLD OUT',
   soldOutImage: null,
@@ -95,6 +128,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   aboutTitle: '아이들이 만든\n작은 전시회이자 가게',
   aboutIntro:
     '‘보고사고전시회’는 아거반 · 라무반이 함께 준비한 전시회예요. 아이들이 상품을 정하고, 만들고, 소개하는 모든 과정을 직접 경험했어요. 물건 하나하나에 담긴 아이들의 생각을 함께 봐 주세요.',
+  aboutImage: null,
   aboutStepsTitle: '준비한 과정',
   aboutSteps: [
     { title: '“우리도 가게를 열고 싶어!”', body: '시장 놀이를 하던 아이들이 진짜 물건을 팔아 보고 싶다는 이야기를 꺼냈어요. 아거반과 라무반이 힘을 합치기로 했어요.' },
@@ -113,10 +147,13 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   ],
   orderCompleteTitle: '주문이 접수됐어요!',
   orderCompleteMessage: '행사 기간에 아이 반에서 상품을 전해 드릴게요.',
+  orderCompleteImage: null,
   footerTagline: '아거반 · 라무반이 함께 준비했어요.',
   footerNote: '모든 상품은 0원이며 실제 결제는 없습니다.',
+  footerImage: null,
   recordsTitle: '아거반 놀이기록',
   recordsDescription: '보고사고전시회를 준비하며 아이들이 놀고, 묻고, 만들어 온 시간을 모았어요.',
+  recordsImage: null,
   colors: { sun: '#ffcf3f', cream: '#fff9e7', ink: '#212121', sky: '#05b2f5', berry: '#fe5356' },
   fontScope: 'all',
 }

@@ -6,6 +6,7 @@ import { useSite } from '../lib/site'
 import { cx } from '../lib/format'
 import { BagIcon } from './Icons'
 import { SiteLogo, Wordmark } from './Logo'
+import { SiteImage } from './SiteImage'
 
 export function DemoBanner() {
   if (!IS_DEMO) return null
@@ -36,14 +37,14 @@ function Header() {
 
   const nav = ({ isActive }: { isActive: boolean }) =>
     cx(
-      'rounded-full px-3 py-2 text-sm font-extrabold tracking-wide transition sm:px-4',
+      'whitespace-nowrap rounded-full px-2.5 py-2 text-sm font-extrabold tracking-wide transition sm:px-4',
       isActive ? 'bg-ink text-white' : 'hover:bg-cream-deep',
     )
 
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-cream/90 backdrop-blur">
       <div className="container-page flex h-16 items-center justify-between gap-2 sm:h-20">
-        <Link to="/" onClick={onLogoClick} className="flex items-center gap-2 select-none" aria-label="홈으로">
+        <Link to="/" onClick={onLogoClick} className="flex min-w-0 items-center gap-2 select-none" aria-label="홈으로">
           <SiteLogo className="h-8 w-8 shrink-0 sm:h-9 sm:w-9" />
           <Wordmark />
         </Link>
@@ -80,6 +81,7 @@ function Footer() {
     <footer className="mt-24 border-t border-line bg-cream-deep/60">
       <div className="container-page grid gap-8 py-12 text-sm text-ink-soft sm:grid-cols-3">
         <div>
+          <SiteImage path={settings.footerImage} className="mb-4 h-20 w-20 rounded-2xl" />
           <p className="font-display text-2xl text-ink">{settings.eventName}</p>
           <p className="mt-2">{settings.footerTagline}</p>
           <p>{settings.dates}</p>

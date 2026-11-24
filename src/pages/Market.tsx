@@ -7,6 +7,8 @@ import { useAsync } from '../lib/useAsync'
 import { useSite } from '../lib/site'
 import { ProductCard } from '../components/ProductCard'
 import { Empty, ErrorBox, Loading } from '../components/States'
+import { Showcase } from '../components/Showcase'
+import { SiteImage } from '../components/SiteImage'
 
 export default function Market() {
   const { settings } = useSite()
@@ -41,10 +43,16 @@ export default function Market() {
     )
 
   return (
+    <>
     <div className="container-page pt-10 sm:pt-14">
-      <p className="text-sm font-extrabold tracking-widest text-sky">MARKET</p>
-      <h1 className="section-title mt-1">{settings.marketTitle}</h1>
-      <p className="mt-2 whitespace-pre-line text-ink-soft">{settings.marketDescription}</p>
+      <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+        <div className="min-w-0">
+          <p className="text-sm font-extrabold tracking-widest text-sky">MARKET</p>
+          <h1 className="section-title mt-1">{settings.marketTitle}</h1>
+          <p className="mt-2 whitespace-pre-line text-ink-soft">{settings.marketDescription}</p>
+        </div>
+        <SiteImage path={settings.marketImage} className="aspect-[16/9] w-full shrink-0 rounded-3xl md:w-80" />
+      </div>
 
       <div className="sticky top-16 z-20 -mx-4 mt-6 bg-cream/95 px-4 py-3 backdrop-blur sm:top-20 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
         <div className="flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none]" role="tablist" aria-label="카테고리">
@@ -89,5 +97,9 @@ export default function Market() {
         </div>
       )}
     </div>
+
+    {/* 이런 물건을 팔아요! (구경용, 주문 불가) */}
+    <Showcase className="mt-20" />
+    </>
   )
 }

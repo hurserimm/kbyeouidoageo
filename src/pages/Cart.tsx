@@ -34,8 +34,21 @@ export default function Cart() {
 
   return (
     <div className="container-page max-w-3xl pt-10 sm:pt-14">
-      <p className="text-sm font-extrabold tracking-widest text-sky">CART</p>
-      <h1 className="section-title mt-1">장바구니</h1>
+      <div className="flex items-end justify-between gap-3">
+        <div>
+          <p className="text-sm font-extrabold tracking-widest text-sky">CART</p>
+          <h1 className="section-title mt-1">장바구니</h1>
+        </div>
+        {rows.length > 0 && (
+          <button
+            type="button"
+            className="btn-ghost btn-sm"
+            onClick={() => confirm('장바구니에 담은 상품을 모두 뺄까요?') && cart.clear()}
+          >
+            장바구니 비우기
+          </button>
+        )}
+      </div>
 
       {rows.length === 0 ? (
         <Empty title="장바구니가 비어 있어요">

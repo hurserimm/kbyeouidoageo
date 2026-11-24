@@ -27,7 +27,7 @@ export function Wordmark() {
   const { settings } = useSite()
   if (!settings.logoText.trim()) return null
   return (
-    <span className="max-w-[9.5rem] truncate font-display text-xl leading-none tracking-tight sm:max-w-none sm:text-2xl">
+    <span className="min-w-0 max-w-[8rem] truncate font-display text-lg leading-none tracking-tight sm:max-w-none sm:text-2xl">
       {settings.logoText}
     </span>
   )
