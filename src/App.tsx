@@ -12,6 +12,7 @@ import OrderComplete from './pages/OrderComplete'
 import OrderLookup from './pages/OrderLookup'
 import About from './pages/About'
 import Privacy from './pages/Privacy'
+import ShowcaseDetail from './pages/ShowcaseDetail'
 
 const CustomPage = lazy(() => import('./pages/CustomPage'))
 const AdminPages = lazy(() => import('./pages/admin/AdminPages'))
@@ -53,6 +54,7 @@ export default function App() {
           <Route path="about" element={<About />} />
           <Route path="privacy" element={<Privacy />} />
           <Route path="p/:slug" element={<CustomPage />} />
+          <Route path="showcase/:id" element={<ShowcaseDetail />} />
           <Route path={PLAY_RECORDS_PATH.slice(1)} element={<PlayRecords />} />
           <Route path="*" element={<NotFound />} />
         </Route>

@@ -18,10 +18,18 @@ export interface TitleBody {
 export type FontScope = 'all' | 'headings' | 'none'
 /** 판매하지 않는 구경용 물건 ('이런 물건을 팔아요!' 칸) */
 export interface ShowcaseItem {
+  /** 상세페이지 주소용 고유 값 (/showcase/:id) */
+  id?: string
   title: string
   body: string
   image: string | null
+  /** 상세페이지: 추가 사진 */
+  images?: string[]
+  /** 상세페이지: 자세한 설명 */
+  detail?: string
 }
+
+export const newItemId = () => Math.random().toString(36).slice(2, 10)
 
 /** 홈 화면 칸 (맨 위 큰 제목 영역 아래에 이 순서대로) */
 export type HomeSectionId = 'info' | 'pick' | 'quotes' | 'showcase' | 'intro'
@@ -77,6 +85,7 @@ export interface SiteSettings {
   showcaseDescription: string
   showcaseBadge: string
   showcaseItems: ShowcaseItem[]
+  showcaseDetailNote: string
   // MARKET · 상품
   marketTitle: string
   marketDescription: string
@@ -154,10 +163,11 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   showcaseTitle: '이런 물건을 팔아요!',
   showcaseDescription: '전시회에서 직접 만나 볼 수 있는 물건들이에요. 온라인 주문은 받지 않아요.',
   showcaseBadge: '구경해요',
+  showcaseDetailNote: '이 물건은 전시회에서 구경만 할 수 있어요. 온라인 주문은 받지 않아요.',
   showcaseItems: [
-    { title: '우리 반 그림 액자', body: '아이들이 그린 그림을 액자에 담았어요.', image: null },
-    { title: '점토 친구들', body: '손으로 빚은 작은 동물 친구들이에요.', image: null },
-    { title: '나뭇잎 모빌', body: '산책길에서 모은 나뭇잎으로 만들었어요.', image: null },
+    { id: 's1', title: '우리 반 그림 액자', body: '아이들이 그린 그림을 액자에 담았어요.', image: null },
+    { id: 's2', title: '점토 친구들', body: '손으로 빚은 작은 동물 친구들이에요.', image: null },
+    { id: 's3', title: '나뭇잎 모빌', body: '산책길에서 모은 나뭇잎으로 만들었어요.', image: null },
   ],
   marketTitle: '아이들이 준비한 물건',
   marketDescription: '모든 상품은 0원이에요. 유아 1명당 주문할 수 있는 수량이 정해져 있어요.',
@@ -222,6 +232,15 @@ export function mergeSettings(raw: unknown): SiteSettings {
     if (second.trim()) btns.push({ label: second, to: '/about', style: 'ghost' })
     out.heroButtons = btns
   }
+
+  // 구경용 물건: 상세페이지 주소용 id (예전 항목은 순서대로 s1, s2…; 저장하면 그대로 유지)
+  const usedIds = new Set<string>()
+  out.showcaseItems = (out.showcaseItems as ShowcaseItem[]).map((it, i) => {
+    let id = typeof it?.id === 'string' && /^[a-z0-9]{1,20}$/.test(it.id) && !usedIds.has(it.id) ? it.id : `s${i + 1}`
+    while (usedIds.has(id)) id = newItemId()
+    usedIds.add(id)
+    return { ...it, id, images: Array.isArray(it?.images) ? it.images : [], detail: typeof it?.detail === 'string' ? it.detail : '' }
+  })
 
   // 홈 칸 순서: 모르는 칸은 빼고, 빠진 칸은 뒤에 붙임
   const seen = new Set<HomeSectionId>()

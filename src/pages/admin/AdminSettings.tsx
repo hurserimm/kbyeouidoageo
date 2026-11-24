@@ -4,6 +4,7 @@ import { SITE_BUCKET, removeImages, siteImageUrl } from '../../lib/images'
 import { useSite } from '../../lib/site'
 import {
   DEFAULT_SETTINGS,
+  newItemId,
   HOME_SECTION_LABEL,
   fetchSiteSettings,
   saveSiteSettings,
@@ -37,7 +38,7 @@ const IMAGE_KEYS: ImageKey[] = ['logoImage', 'heroImage', 'introImage', 'marketI
 /** 설정에 쓰인 모든 사이트 이미지 경로 (저장 후 안 쓰는 이미지 정리용) */
 const allImages = (s: SiteSettings) => [
   ...IMAGE_KEYS.map((k) => s[k]),
-  ...(s.showcaseItems ?? []).map((it) => it.image),
+  ...(s.showcaseItems ?? []).flatMap((it) => [it.image, ...(it.images ?? [])]),
   ...(s.quoteItems ?? []).map((it) => it.image),
   ...[...(s.infoItems ?? []), ...(s.aboutSteps ?? []), ...(s.aboutInfo ?? [])].map((it) => it.image),
 ].filter((p): p is string => !!p)
@@ -55,7 +56,7 @@ const SECTIONS: { id: string; title: string; keys: K[] }[] = [
   {
     id: 'showcase',
     title: '이런 물건을 팔아요! (구경용)',
-    keys: ['showcaseEyebrow', 'showcaseTitle', 'showcaseDescription', 'showcaseBadge', 'showcaseItems'],
+    keys: ['showcaseEyebrow', 'showcaseTitle', 'showcaseDescription', 'showcaseBadge', 'showcaseItems', 'showcaseDetailNote'],
   },
   { id: 'market', title: '상품 · 품절 표시', keys: ['marketTitle', 'marketDescription', 'marketImage', 'limitNote', 'soldOutLabel', 'soldOutImage', 'soldOutButton'] },
   { id: 'about', title: 'ABOUT 화면', keys: ['aboutTitle', 'aboutIntro', 'aboutImage', 'aboutStepsTitle', 'aboutSteps', 'aboutInfoTitle', 'aboutInfo'] },
@@ -225,7 +226,7 @@ export default function AdminSettings() {
     k: 'showcaseItems' | 'quoteItems' = 'showcaseItems',
     o: { label: string; hint: string; folder: string; noun: string; titlePh: string; bodyPh: string } = {
       label: '전시 물건',
-      hint: '주문 버튼 없이 사진과 설명만 보여요. 홈 화면과 MARKET 아래쪽에 나와요. 모두 지우면 칸이 숨겨져요.',
+      hint: '홈 화면과 MARKET 아래쪽에 나와요. 누르면 상세페이지를 볼 수 있지만 장바구니 버튼이 없어 주문은 안 돼요. 모두 지우면 칸이 숨겨져요.',
       folder: 'showcase',
       noun: '전시 물건',
       titlePh: '물건 이름',
@@ -261,6 +262,24 @@ export default function AdminSettings() {
                   onChange={(e) => change(i, { title: e.target.value })} />
                 <textarea className="field min-h-16 py-2" rows={2} placeholder={o.bodyPh} aria-label={`${o.noun} ${i + 1} 설명`} value={it.body} maxLength={500}
                   onChange={(e) => change(i, { body: e.target.value })} />
+                {k === 'showcaseItems' && (
+                  <details className="rounded-xl bg-white px-3 py-2" open={!!(it.detail || it.images?.length)}>
+                    <summary className="cursor-pointer text-sm font-bold text-ink-soft">
+                      상세페이지 내용 (자세한 설명 · 사진 더 넣기)
+                    </summary>
+                    <div className="mt-2 grid gap-2">
+                      <textarea className="field min-h-24 py-2" placeholder="상세페이지에만 보이는 자세한 설명 (선택)" aria-label={`${o.noun} ${i + 1} 자세한 설명`}
+                        value={it.detail ?? ''} maxLength={3000} onChange={(e) => change(i, { detail: e.target.value })} />
+                      <ImageListEditor bucket={SITE_BUCKET} folder={o.folder} value={it.images ?? []} onChange={(v) => change(i, { images: v })}
+                        resolveUrl={siteImageUrl} max={8} ordered hint="상세페이지에서 왼쪽 큰 사진 다음에 넘겨 볼 수 있는 사진이에요. (최대 8장)" />
+                      {it.id && (
+                        <a href={`/showcase/${it.id}`} target="_blank" rel="noreferrer" className="w-fit text-xs font-bold underline">
+                          상세페이지 열어 보기 ↗ (저장한 뒤)
+                        </a>
+                      )}
+                    </div>
+                  </details>
+                )}
               </div>
               <div className="flex flex-col gap-1">
                 <button type="button" className="rounded-full px-2 py-1 text-sm hover:bg-white disabled:opacity-30" disabled={i === 0} aria-label="위로" onClick={() => move(i, -1)}>↑</button>
@@ -272,7 +291,7 @@ export default function AdminSettings() {
           ))}
           <button type="button" className="rounded-2xl border-2 border-dashed border-line px-4 py-2 text-sm font-bold text-ink-soft hover:border-ink"
             disabled={list.length >= 40}
-            onClick={() => update([...list, { title: '', body: '', image: null }])}>
+            onClick={() => update([...list, { id: newItemId(), title: '', body: '', image: null, images: [], detail: '' }])}>
             + {o.noun} 추가
           </button>
         </div>
@@ -356,6 +375,7 @@ export default function AdminSettings() {
       case 'showcaseDescription': return text(k, '설명', { multiline: true })
       case 'showcaseBadge': return text(k, '사진 위 작은 표시', { hint: '예) 구경해요, 전시만 해요. 비워 두면 표시하지 않아요.' })
       case 'showcaseItems': return showcaseList()
+      case 'showcaseDetailNote': return text(k, '상세페이지 안내 문구', { multiline: true, hint: '구경용 물건 상세페이지에서 장바구니 버튼 대신 보이는 안내예요.' })
       case 'quotesEyebrow': return text(k, '작은 제목')
       case 'quotesTitle': return text(k, '제목')
       case 'quotesDescription': return text(k, '설명', { multiline: true })
