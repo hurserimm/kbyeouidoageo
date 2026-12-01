@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
-import { fetchProducts, placeOrder } from '../lib/api'
+import { fetchCategories, fetchProducts, placeOrder } from '../lib/api'
+import { useSite } from '../lib/site'
 import { lineKey, useCart } from '../lib/cart'
 import { buildRows } from '../lib/cartRows'
 import { IS_DEMO } from '../lib/config'
@@ -16,6 +17,8 @@ export default function Order() {
   const cart = useCart()
   const navigate = useNavigate()
   const { data: products, loading, error, reload } = useAsync(fetchProducts)
+  const categories = useAsync(fetchCategories)
+  const { settings } = useSite()
 
   const [className, setClassName] = useState<ClassName | ''>('')
   const [childName, setChildName] = useState('')
@@ -43,7 +46,7 @@ export default function Order() {
   if (loading) return <Loading />
   if (error) return <ErrorBox error={error} onRetry={reload} />
 
-  const { rows } = buildRows(cart.lines, products ?? [])
+  const { rows } = buildRows(cart.lines, products ?? [], categories.data ?? [], settings.showStock)
   const cartProblem = rows.some((r) => r.problem) || rows.length !== cart.lines.length
 
   const nameOk = childName.trim().length >= 1 && childName.trim().length <= 20

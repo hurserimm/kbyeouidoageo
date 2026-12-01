@@ -5,6 +5,7 @@ import { dateOnly } from '../lib/format'
 import { useSignedUrls } from '../lib/images'
 import type { PlayRecord } from '../lib/types'
 import { useAsync } from '../lib/useAsync'
+import { useKeys } from '../lib/useKeys'
 import { useSite } from '../lib/site'
 import { ArrowLeft, XIcon } from '../components/Icons'
 import { Empty, ErrorBox, Loading } from '../components/States'
@@ -106,12 +107,7 @@ export default function PlayRecords() {
     }
   }, [settings.recordsTitle])
 
-  useEffect(() => {
-    if (!lightbox) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setLightbox(null)
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [lightbox])
+  useKeys(!!lightbox, { Escape: () => setLightbox(null) })
 
   return (
     <div className="pb-10">

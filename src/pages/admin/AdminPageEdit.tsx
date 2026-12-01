@@ -5,12 +5,12 @@ import { SITE_BUCKET, removeImages, siteImageUrl } from '../../lib/images'
 import {
   BLOCK_LABEL,
   SLUG_RE,
+  isValidLinkTarget,
   adminGetPage,
   adminListPages,
   adminSavePage,
   pageImages,
   pagePath,
-  type ButtonStyle,
   type CustomPage,
   type PageBlock,
   type PageInput,
@@ -21,7 +21,9 @@ import { Alert, ErrorBox, Loading } from '../../components/States'
 import { Toggle } from '../../components/Toggle'
 import { BlockView } from '../CustomPage'
 import { ImageListEditor } from './ImageListEditor'
-import { LinkPicker, STYLE_LABEL } from './LinkEditors'
+import { ButtonStyleSelect, LinkPicker } from './LinkEditors'
+import { AddItemButton, RowControls } from './ListControls'
+import { moveItem } from '../../lib/format'
 
 const randomSlug = () => `page-${Math.random().toString(36).slice(2, 6)}`
 
@@ -31,8 +33,6 @@ const NEW_BLOCK: Record<PageBlock['type'], () => PageBlock> = {
   image: () => ({ type: 'image', image: null, caption: '' }),
   button: () => ({ type: 'button', label: '', to: '/market', style: 'primary' }),
 }
-
-const btnCls = 'rounded-full px-2 py-1 text-sm hover:bg-cream disabled:opacity-30'
 
 export default function AdminPageEdit() {
   const { id } = useParams()
@@ -60,11 +60,6 @@ export default function AdminPageEdit() {
   const blocks = form.blocks
   const setBlocks = (next: PageBlock[]) => set('blocks', next)
   const changeBlock = (i: number, patch: Partial<PageBlock>) => setBlocks(blocks.map((b, j) => (j === i ? ({ ...b, ...patch } as PageBlock) : b)))
-  const moveBlock = (i: number, d: number) => {
-    const n = [...blocks]
-    ;[n[i], n[i + d]] = [n[i + d], n[i]]
-    setBlocks(n)
-  }
   const otherPages = (allPages.data ?? []).filter((p) => p.id !== id)
 
   const onSubmit = async (e: FormEvent) => {
@@ -73,7 +68,7 @@ export default function AdminPageEdit() {
     const slug = form.slug.trim().toLowerCase()
     if (!form.title.trim()) return setErr('페이지 제목을 입력해 주세요.')
     if (!SLUG_RE.test(slug) || slug.length > 40) return setErr('페이지 주소는 영어 소문자 · 숫자 · - 만 쓸 수 있어요. (예: our-works)')
-    const badLink = blocks.find((b) => b.type === 'button' && b.label.trim() && !/^(\/(?!\/)|https?:\/\/.+)/i.test(b.to.trim()))
+    const badLink = blocks.find((b) => b.type === 'button' && b.label.trim() && !isValidLinkTarget(b.to))
     if (badLink) return setErr('버튼이 갈 곳(다른 사이트 주소)을 https:// 로 시작하게 적어 주세요.')
     if (form.is_published && pageImages(blocks).length > 0 && !(existing.data?.is_published ?? false)) {
       if (!confirm('사진 속 유아의 보호자에게 공개 동의를 받았나요? 공개하면 누구나 볼 수 있어요.')) return
@@ -151,17 +146,14 @@ export default function AdminPageEdit() {
                   <span className="badge bg-ink text-white">
                     {i + 1}. {BLOCK_LABEL[b.type]}
                   </span>
-                  <div className="flex gap-1">
-                    <button type="button" className={btnCls} disabled={i === 0} aria-label={`${i + 1}번 블록 위로`} onClick={() => moveBlock(i, -1)}>
-                      ↑
-                    </button>
-                    <button type="button" className={btnCls} disabled={i === blocks.length - 1} aria-label={`${i + 1}번 블록 아래로`} onClick={() => moveBlock(i, 1)}>
-                      ↓
-                    </button>
-                    <button type="button" className={`${btnCls} text-berry`} aria-label={`${i + 1}번 블록 삭제`} onClick={() => setBlocks(blocks.filter((_, j) => j !== i))}>
-                      ✕
-                    </button>
-                  </div>
+                  <RowControls
+                    horizontal
+                    index={i}
+                    count={blocks.length}
+                    label={`${i + 1}번 블록`}
+                    onMove={(d) => setBlocks(moveItem(blocks, i, d))}
+                    onRemove={() => setBlocks(blocks.filter((_, j) => j !== i))}
+                  />
                 </div>
 
                 {b.type === 'heading' && (
@@ -185,13 +177,7 @@ export default function AdminPageEdit() {
                   <div className="grid gap-2 sm:grid-cols-[1fr_1.3fr_8rem]">
                     <input className="field py-2 text-sm" placeholder="버튼 글자" aria-label={`${i + 1}번 버튼 글자`} value={b.label} maxLength={40} onChange={(e) => changeBlock(i, { label: e.target.value })} />
                     <LinkPicker value={b.to} onChange={(to) => changeBlock(i, { to })} pages={otherPages} label={`${i + 1}번 버튼`} />
-                    <select className="field py-2 text-sm" aria-label={`${i + 1}번 버튼 모양`} value={b.style} onChange={(e) => changeBlock(i, { style: e.target.value as ButtonStyle })}>
-                      {(Object.keys(STYLE_LABEL) as ButtonStyle[]).map((s) => (
-                        <option key={s} value={s}>
-                          {STYLE_LABEL[s]}
-                        </option>
-                      ))}
-                    </select>
+                    <ButtonStyleSelect value={b.style} onChange={(style) => changeBlock(i, { style })} label={`${i + 1}번 버튼`} />
                   </div>
                 )}
               </div>
@@ -200,15 +186,9 @@ export default function AdminPageEdit() {
 
           <div className="mt-4 flex flex-wrap gap-2">
             {(Object.keys(NEW_BLOCK) as PageBlock['type'][]).map((t) => (
-              <button
-                key={t}
-                type="button"
-                disabled={blocks.length >= 60}
-                className="rounded-2xl border-2 border-dashed border-line bg-white px-4 py-2 text-sm font-bold text-ink-soft hover:border-ink hover:text-ink"
-                onClick={() => setBlocks([...blocks, NEW_BLOCK[t]()])}
-              >
+              <AddItemButton key={t} disabled={blocks.length >= 60} onClick={() => setBlocks([...blocks, NEW_BLOCK[t]()])}>
                 + {BLOCK_LABEL[t]}
-              </button>
+              </AddItemButton>
             ))}
           </div>
         </>

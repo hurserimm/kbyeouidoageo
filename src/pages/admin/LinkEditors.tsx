@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { moveItem } from '../../lib/format'
+import { AddItemButton, RowControls } from './ListControls'
 import { BUILTIN_TARGETS, isExternal, pagePath, type ButtonItem, type ButtonStyle, type CustomPage, type LinkItem } from '../../lib/pages'
 
 const EXTERNAL = '__external__'
@@ -68,7 +70,18 @@ export function LinkPicker({ value, onChange, pages, label }: { value: string; o
   )
 }
 
-const btnCls = 'rounded-full px-2 py-1 text-sm hover:bg-white disabled:opacity-30'
+/** 버튼 모양 고르기 (검은 / 테두리 / 노란) */
+export function ButtonStyleSelect({ value, onChange, label }: { value: ButtonStyle; onChange: (s: ButtonStyle) => void; label: string }) {
+  return (
+    <select className="field py-2 text-sm" aria-label={`${label} 모양`} value={value} onChange={(e) => onChange(e.target.value as ButtonStyle)}>
+      {(Object.keys(STYLE_LABEL) as ButtonStyle[]).map((s) => (
+        <option key={s} value={s}>
+          {STYLE_LABEL[s]}
+        </option>
+      ))}
+    </select>
+  )
+}
 
 /** 메뉴 / 버튼 / 링크 목록: 추가 · 삭제 · 이름 · 가는 곳 · 순서 (버튼이면 모양도) */
 export function LinkListEditor<T extends LinkItem | ButtonItem>({
@@ -89,11 +102,6 @@ export function LinkListEditor<T extends LinkItem | ButtonItem>({
   newItem: () => T
 }) {
   const change = (i: number, patch: Partial<ButtonItem>) => onChange(value.map((x, j) => (j === i ? { ...x, ...patch } : x)))
-  const move = (i: number, d: number) => {
-    const n = [...value]
-    ;[n[i], n[i + d]] = [n[i + d], n[i]]
-    onChange(n)
-  }
   return (
     <div className="space-y-2">
       {value.length === 0 && <p className="rounded-2xl bg-cream px-4 py-3 text-sm text-ink-mute">아직 없어요. 아래 버튼으로 추가해 주세요.</p>}
@@ -109,42 +117,20 @@ export function LinkListEditor<T extends LinkItem | ButtonItem>({
               onChange={(e) => change(i, { label: e.target.value })}
             />
             <LinkPicker value={it.to} onChange={(to) => change(i, { to })} pages={pages} label={`${noun} ${i + 1}`} />
-            {withStyle && (
-              <select
-                className="field py-2 text-sm"
-                aria-label={`${noun} ${i + 1} 모양`}
-                value={(it as ButtonItem).style}
-                onChange={(e) => change(i, { style: e.target.value as ButtonStyle })}
-              >
-                {(Object.keys(STYLE_LABEL) as ButtonStyle[]).map((s) => (
-                  <option key={s} value={s}>
-                    {STYLE_LABEL[s]}
-                  </option>
-                ))}
-              </select>
-            )}
+            {withStyle && <ButtonStyleSelect value={(it as ButtonItem).style} onChange={(style) => change(i, { style })} label={`${noun} ${i + 1}`} />}
           </div>
-          <div className="flex flex-col gap-1">
-            <button type="button" className={btnCls} disabled={i === 0} aria-label="위로" onClick={() => move(i, -1)}>
-              ↑
-            </button>
-            <button type="button" className={btnCls} disabled={i === value.length - 1} aria-label="아래로" onClick={() => move(i, 1)}>
-              ↓
-            </button>
-            <button type="button" className={`${btnCls} text-berry`} aria-label={`${noun} ${it.label || i + 1} 삭제`} onClick={() => onChange(value.filter((_, j) => j !== i))}>
-              ✕
-            </button>
-          </div>
+          <RowControls
+            index={i}
+            count={value.length}
+            label={`${noun} ${it.label || i + 1}`}
+            onMove={(d) => onChange(moveItem(value, i, d))}
+            onRemove={() => onChange(value.filter((_, j) => j !== i))}
+          />
         </div>
       ))}
-      <button
-        type="button"
-        className="rounded-2xl border-2 border-dashed border-line px-4 py-2 text-sm font-bold text-ink-soft hover:border-ink disabled:opacity-40"
-        disabled={value.length >= max}
-        onClick={() => onChange([...value, newItem()])}
-      >
+      <AddItemButton disabled={value.length >= max} onClick={() => onChange([...value, newItem()])}>
         + {noun} 추가
-      </button>
+      </AddItemButton>
     </div>
   )
 }

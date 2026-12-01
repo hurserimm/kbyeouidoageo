@@ -91,6 +91,8 @@ export interface SiteSettings {
   marketDescription: string
   marketImage: string | null
   limitNote: string
+  /** 보호자에게 남은 수량(재고) 표시 */
+  showStock: boolean
   soldOutLabel: string
   soldOutImage: string | null
   soldOutButton: string
@@ -172,6 +174,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   marketTitle: '아이들이 준비한 물건',
   marketDescription: '모든 상품은 0원이에요. 유아 1명당 주문할 수 있는 수량이 정해져 있어요.',
   marketImage: null,
+  showStock: false,
   limitNote: '같은 유아 이름으로 이전에 주문한 수량도 함께 계산돼요.',
   soldOutLabel: 'SOLD OUT',
   soldOutImage: null,

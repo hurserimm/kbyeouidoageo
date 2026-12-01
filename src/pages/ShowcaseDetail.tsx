@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { cx } from '../lib/format'
 import { siteImageUrl } from '../lib/images'
 import { useSite } from '../lib/site'
 import { ArrowLeft } from '../components/Icons'
+import { PhotoThumbs } from '../components/PhotoThumbs'
 import { ProductImage } from '../components/ProductImage'
 import { showcasePath } from '../components/Showcase'
 import { Empty } from '../components/States'
@@ -48,24 +48,12 @@ export default function ShowcaseDetail() {
             <ProductImage path={current ? siteImageUrl(current) : undefined} name={item.title || '전시 물건'} />
             {s.showcaseBadge && <span className="badge absolute left-4 top-4 bg-white/90 text-ink shadow-sm">{s.showcaseBadge}</span>}
           </div>
-          {photos.length > 1 && (
-            <div className="mt-3 flex gap-2 overflow-x-auto">
-              {photos.map((p, i) => (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => setActive(i)}
-                  className={cx(
-                    'h-16 w-16 shrink-0 overflow-hidden rounded-2xl border-2 bg-white transition sm:h-20 sm:w-20',
-                    active === i ? 'border-ink' : 'border-transparent opacity-60 hover:opacity-100',
-                  )}
-                  aria-label={`${i + 1}번째 사진 보기`}
-                >
-                  <img src={siteImageUrl(p)} alt="" className="h-full w-full object-contain" />
-                </button>
-              ))}
-            </div>
-          )}
+          <PhotoThumbs
+            count={photos.length}
+            active={active}
+            onSelect={setActive}
+            render={(i) => <img src={siteImageUrl(photos[i])} alt="" className="h-full w-full object-contain" />}
+          />
         </div>
 
         {/* 정보 */}

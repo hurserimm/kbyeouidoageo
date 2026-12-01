@@ -6,6 +6,7 @@ import { adminDeletePage, adminListPages, adminSavePage, pageImages, pagePath, t
 import { useAsync } from '../../lib/useAsync'
 import { Toggle } from '../../components/Toggle'
 import { Alert, ErrorBox, Loading } from '../../components/States'
+import { SqlMissing } from './ListControls'
 
 export default function AdminPages() {
   const { data, loading, error, reload } = useAsync(adminListPages)
@@ -17,9 +18,7 @@ export default function AdminPages() {
       <div className="mx-auto max-w-2xl">
         <h1 className="font-display text-3xl">페이지</h1>
         <div className="mt-6">
-          <Alert>
-            페이지 테이블이 아직 없어요. Supabase SQL Editor에서 <b>supabase/migrations/20261126000000_custom_pages.sql</b>을 실행해 주세요.
-          </Alert>
+          <SqlMissing what="페이지" file="20261126000000_custom_pages.sql" />
         </div>
         <ErrorBox error={error} onRetry={reload} />
       </div>

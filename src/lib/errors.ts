@@ -7,12 +7,16 @@ export function errorMessage(err: unknown): string {
   switch (e.code) {
     case 'OUT_OF_STOCK':
       return e.hint && Number(e.hint) > 0
-        ? `${name}의 남은 수량이 ${e.hint}개뿐이에요. 수량을 줄여 주세요.`
+        ? `${name}의 남은 수량이 부족해요. 수량을 줄여 주세요.`
         : `${name}이(가) 방금 품절되었어요. 장바구니에서 빼 주세요.`
     case 'LIMIT_EXCEEDED':
       return e.hint && Number(e.hint) > 0
         ? `${name}은(는) 유아 1명당 구매 제한이 있어요. 이미 주문한 수량을 빼면 ${e.hint}개까지 더 주문할 수 있어요.`
         : `${name}은(는) 이 유아 이름으로 이미 최대 수량을 주문했어요.`
+    case 'CATEGORY_LIMIT_EXCEEDED':
+      return e.hint && Number(e.hint) > 0
+        ? `‘${e.detail ?? ''}’ 종류 상품은 유아 1명당 합쳐서 주문할 수 있는 수량이 정해져 있어요. 이미 주문한 수량을 빼면 ${e.hint}개까지 더 주문할 수 있어요.`
+        : `‘${e.detail ?? ''}’ 종류 상품은 이 유아 이름으로 이미 최대 수량을 주문했어요.`
     case 'PRODUCT_UNAVAILABLE':
       return `${name}은(는) 지금 주문할 수 없는 상품이에요. 장바구니에서 빼 주세요.`
     case 'CONSENT_REQUIRED':

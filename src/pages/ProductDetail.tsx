@@ -1,17 +1,57 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { fetchCategories, fetchProduct } from '../lib/api'
+import { fetchCategories, fetchProduct, fetchProducts } from '../lib/api'
 import { useCart } from '../lib/cart'
 import { cx, won } from '../lib/format'
 import { productImageUrl } from '../lib/images'
 import { isSoldOut, remainingStock } from '../lib/types'
 import { useAsync } from '../lib/useAsync'
+import { useKeys } from '../lib/useKeys'
 import { useSite } from '../lib/site'
 import { ArrowLeft, Check } from '../components/Icons'
+import { PhotoThumbs } from '../components/PhotoThumbs'
 import { ProductImage } from '../components/ProductImage'
 import { QuantityStepper } from '../components/QuantityStepper'
 import { Empty, ErrorBox, Loading } from '../components/States'
 import { SoldOutOverlay } from '../components/SoldOut'
+
+/** 장바구니에 담은 직후 뜨는 창: 장바구니로 이동 / 계속 둘러보기 */
+function AddedDialog({ productName, optionName, onClose, onGo }: { productName: string; optionName: string; onClose: () => void; onGo: () => void }) {
+  const goRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => goRef.current?.focus(), [])
+  useKeys(true, { Escape: onClose })
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 p-4 sm:items-center" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="added-title"
+        className="w-full max-w-sm animate-rise rounded-3xl bg-white p-6 text-center shadow-xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-sun">
+          <Check className="h-7 w-7" />
+        </span>
+        <p id="added-title" className="mt-4 text-lg font-extrabold">
+          장바구니에 담았어요!
+        </p>
+        <p className="mt-1 text-sm text-ink-soft">
+          {productName}
+          {optionName ? ` (${optionName})` : ''}
+        </p>
+        <p className="mt-4 font-bold">장바구니로 이동하시겠어요?</p>
+        <div className="mt-5 grid gap-2">
+          <button ref={goRef} type="button" className="btn-primary w-full" onClick={onGo}>
+            장바구니로 이동
+          </button>
+          <button type="button" className="btn-ghost w-full" onClick={onClose}>
+            계속 둘러보기
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
 
 export default function ProductDetail() {
   const { id = '' } = useParams()
@@ -19,6 +59,7 @@ export default function ProductDetail() {
   const { settings } = useSite()
   const { data: product, loading, error, reload } = useAsync(() => fetchProduct(id), [id])
   const categories = useAsync(fetchCategories)
+  const allProducts = useAsync(fetchProducts)
   const cart = useCart()
   const [qty, setQty] = useState(1)
   const [active, setActive] = useState(0)
@@ -45,11 +86,16 @@ export default function ProductDetail() {
   const inCartThis = cart.lines.find((l) => l.product_id === product.id && l.option_id === (option?.id ?? null))?.quantity ?? 0
   const left = remainingStock(product)
   const soldOut = isSoldOut(product)
-  const limitLeft = Math.max(product.max_per_child - inCartTotal, 0)
-  const stockLeft = option ? remainingStock(option) - inCartThis : left - inCartTotal
+  const category = categories.data?.find((c) => c.id === product.category_id)
+  // 카테고리 1인 제한: 장바구니에 담긴 같은 카테고리 상품 수량 합계를 뺌
+  const catOf = (pid: string) => (pid === product.id ? product.category_id : (allProducts.data?.find((p) => p.id === pid)?.category_id ?? null))
+  const inCartCategory = category ? cart.lines.filter((l) => catOf(l.product_id) === category.id).reduce((s, l) => s + l.quantity, 0) : 0
+  const categoryLeft = category?.max_per_child ? Math.max(category.max_per_child - inCartCategory, 0) : Infinity
+  const limitLeft = Math.min(Math.max(product.max_per_child - inCartTotal, 0), categoryLeft)
+  const stockLeft = option ? Math.min(remainingStock(option) - inCartThis, left - inCartTotal) : left - inCartTotal
   const canAdd = Math.max(0, Math.min(stockLeft, limitLeft))
   const images = product.images.length > 0 ? product.images : ['']
-  const category = categories.data?.find((c) => c.id === product.category_id)
+  const showStock = settings.showStock
 
   const goTo = (i: number) => {
     setActive(i)
@@ -92,24 +138,7 @@ export default function ProductDetail() {
               </div>
             ))}
           </div>
-          {images.length > 1 && (
-            <div className="mt-3 flex gap-2 overflow-x-auto">
-              {images.map((src, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => goTo(i)}
-                  className={cx(
-                    'h-16 w-16 shrink-0 overflow-hidden rounded-2xl border-2 bg-white transition sm:h-20 sm:w-20',
-                    active === i ? 'border-ink' : 'border-transparent opacity-60 hover:opacity-100',
-                  )}
-                  aria-label={`${i + 1}번째 사진 보기`}
-                >
-                  <ProductImage path={src} name={product.name} />
-                </button>
-              ))}
-            </div>
-          )}
+          <PhotoThumbs count={images.length} active={active} onSelect={goTo} render={(i) => <ProductImage path={images[i]} name={product.name} />} />
         </div>
 
         {/* 정보 */}
@@ -152,7 +181,11 @@ export default function ProductDetail() {
                         }}
                       />
                       {o.name}
-                      <span className={cx('text-xs font-semibold no-underline', off ? 'text-berry' : 'text-ink-mute')}>{off ? '품절' : `${oLeft}개 남음`}</span>
+                      {off ? (
+                        <span className="text-xs font-semibold text-berry no-underline">품절</span>
+                      ) : (
+                        showStock && <span className="text-xs font-semibold text-ink-mute">{oLeft}개 남음</span>
+                      )}
                     </label>
                   )
                 })}
@@ -168,10 +201,20 @@ export default function ProductDetail() {
                 유아 1명당 최대 {product.max_per_child}개{hasOptions && product.max_per_child > 1 ? ' (옵션 합계)' : ''}
               </dd>
             </div>
-            <div className="flex justify-between px-5 py-3">
-              <dt className="text-ink-mute">남은 수량</dt>
-              <dd className={cx('font-bold', soldOut && 'text-berry')}>{soldOut ? '품절' : `${left}개`}</dd>
-            </div>
+            {category?.max_per_child && (
+              <div className="flex justify-between gap-3 px-5 py-3">
+                <dt className="shrink-0 text-ink-mute">종류별 제한</dt>
+                <dd className="text-right font-bold">
+                  ‘{category.name}’ 상품을 합쳐서 1명당 최대 {category.max_per_child}개
+                </dd>
+              </div>
+            )}
+            {(showStock || soldOut) && (
+              <div className="flex justify-between px-5 py-3">
+                <dt className="text-ink-mute">남은 수량</dt>
+                <dd className={cx('font-bold', soldOut && 'text-berry')}>{soldOut ? '품절' : `${left}개`}</dd>
+              </div>
+            )}
             {inCartTotal > 0 && (
               <div className="flex justify-between px-5 py-3">
                 <dt className="text-ink-mute">장바구니</dt>
@@ -188,7 +231,11 @@ export default function ProductDetail() {
               </button>
             ) : limitLeft === 0 ? (
               <div className="space-y-3">
-                <p className="text-sm font-semibold text-ink-soft">장바구니에 담을 수 있는 최대 수량을 담았어요.</p>
+                <p className="text-sm font-semibold text-ink-soft">
+                  {categoryLeft === 0 && product.max_per_child - inCartTotal > 0
+                    ? `‘${category?.name}’ 종류 상품을 장바구니에 이미 최대 수량만큼 담았어요.`
+                    : '장바구니에 담을 수 있는 최대 수량을 담았어요.'}
+                </p>
                 <Link to="/cart" className="btn-primary w-full">
                   장바구니 보기
                 </Link>
@@ -203,16 +250,8 @@ export default function ProductDetail() {
             )}
           </div>
 
-          {added !== null && (
-            <div className="mt-4 flex animate-rise items-center justify-between gap-3 rounded-2xl bg-ink px-5 py-4 text-white" role="status">
-              <span className="flex items-center gap-2 font-bold">
-                <Check className="h-5 w-5 text-sun" /> {added ? `‘${added}’을(를) ` : ''}장바구니에 담았어요
-              </span>
-              <Link to="/cart" className="shrink-0 text-sm font-bold text-sun underline underline-offset-4">
-                바로 가기
-              </Link>
-            </div>
-          )}
+          {/* 담은 직후: 장바구니로 갈지 묻는 창 */}
+          {added !== null && <AddedDialog productName={product.name} optionName={added} onClose={() => setAdded(null)} onGo={() => navigate('/cart')} />}
         </div>
       </div>
 

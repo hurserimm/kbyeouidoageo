@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { useKeys } from '../lib/useKeys'
 import { siteImageUrl } from '../lib/images'
 import { useSite } from '../lib/site'
 import { XIcon } from './Icons'
@@ -13,20 +14,8 @@ export function BookQuotes({ className = '' }: { className?: string }) {
   const items = (s.quoteItems ?? []).filter((it) => it && it.image)
   const [open, setOpen] = useState<number | null>(null)
 
-  useEffect(() => {
-    if (open === null) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(null)
-      if (e.key === 'ArrowRight') setOpen((i) => (i === null ? i : (i + 1) % items.length))
-      if (e.key === 'ArrowLeft') setOpen((i) => (i === null ? i : (i - 1 + items.length) % items.length))
-    }
-    window.addEventListener('keydown', onKey)
-    document.body.style.overflow = 'hidden'
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      document.body.style.overflow = ''
-    }
-  }, [open, items.length])
+  const step = (d: number) => setOpen((i) => (i === null ? i : (i + d + items.length) % items.length))
+  useKeys(open !== null, { Escape: () => setOpen(null), ArrowRight: () => step(1), ArrowLeft: () => step(-1) }, true)
 
   if (items.length === 0) return null
   const current = open !== null ? items[open] : null
@@ -70,13 +59,13 @@ export function BookQuotes({ className = '' }: { className?: string }) {
           </div>
           <div className="flex min-h-0 flex-1 items-center justify-center gap-2 py-3" onClick={(e) => e.stopPropagation()}>
             {items.length > 1 && (
-              <button type="button" className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/90 text-xl font-bold sm:flex" onClick={() => setOpen((open! - 1 + items.length) % items.length)} aria-label="이전">
+              <button type="button" className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/90 text-xl font-bold sm:flex" onClick={() => step(-1)} aria-label="이전">
                 ‹
               </button>
             )}
             <img src={siteImageUrl(current.image!)} alt={current.title || '책 명언'} className="max-h-full max-w-full rounded-2xl object-contain" />
             {items.length > 1 && (
-              <button type="button" className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/90 text-xl font-bold sm:flex" onClick={() => setOpen((open! + 1) % items.length)} aria-label="다음">
+              <button type="button" className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/90 text-xl font-bold sm:flex" onClick={() => step(1)} aria-label="다음">
                 ›
               </button>
             )}
@@ -86,13 +75,13 @@ export function BookQuotes({ className = '' }: { className?: string }) {
             {current.body && <p className="mt-1 whitespace-pre-line text-white/80">{current.body}</p>}
             {items.length > 1 && (
               <div className="mt-3 flex items-center justify-center gap-4 sm:hidden">
-                <button type="button" className="rounded-full bg-white/90 px-4 py-2 font-bold text-ink" onClick={() => setOpen((open! - 1 + items.length) % items.length)}>
+                <button type="button" className="rounded-full bg-white/90 px-4 py-2 font-bold text-ink" onClick={() => step(-1)}>
                   ‹ 이전
                 </button>
                 <span className="text-sm text-white/70">
                   {open! + 1} / {items.length}
                 </span>
-                <button type="button" className="rounded-full bg-white/90 px-4 py-2 font-bold text-ink" onClick={() => setOpen((open! + 1) % items.length)}>
+                <button type="button" className="rounded-full bg-white/90 px-4 py-2 font-bold text-ink" onClick={() => step(1)}>
                   다음 ›
                 </button>
               </div>

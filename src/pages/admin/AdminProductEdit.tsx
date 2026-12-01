@@ -9,6 +9,8 @@ import { useAsync } from '../../lib/useAsync'
 import { ArrowLeft } from '../../components/Icons'
 import { Alert, ErrorBox, Loading } from '../../components/States'
 import { ImageListEditor } from './ImageListEditor'
+import { AddItemButton, RowControls } from './ListControls'
+import { moveItem } from '../../lib/format'
 import { Toggle } from '../../components/Toggle'
 
 const EMPTY: ProductInput = {
@@ -64,12 +66,6 @@ export default function AdminProductEdit() {
   const set = <K extends keyof ProductInput>(k: K, v: ProductInput[K]) => setForm((f) => ({ ...f, [k]: v }))
   const num = (v: string) => (v === '' ? 0 : Math.max(0, Math.floor(Number(v))))
   const changeOption = (i: number, patch: Partial<OptionDraft>) => setOptions((list) => list.map((o, j) => (j === i ? { ...o, ...patch } : o)))
-  const moveOption = (i: number, d: number) =>
-    setOptions((list) => {
-      const n = [...list]
-      ;[n[i], n[i + d]] = [n[i + d], n[i]]
-      return n
-    })
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -207,36 +203,28 @@ export default function AdminProductEdit() {
                   <span className="sm:hidden">주문됨 </span>
                   {o.sold_count}개
                 </span>
-                <div className="flex justify-end gap-1">
-                  <button type="button" className="rounded-full px-2 py-1 text-sm hover:bg-white disabled:opacity-30" disabled={i === 0} aria-label="위로" onClick={() => moveOption(i, -1)}>
-                    ↑
-                  </button>
-                  <button type="button" className="rounded-full px-2 py-1 text-sm hover:bg-white disabled:opacity-30" disabled={i === options.length - 1} aria-label="아래로" onClick={() => moveOption(i, 1)}>
-                    ↓
-                  </button>
-                  <button
-                    type="button"
-                    className="rounded-full px-2 py-1 text-sm text-berry hover:bg-white disabled:opacity-30"
-                    aria-label={`옵션 ${o.name || i + 1} 삭제`}
-                    disabled={o.sold_count > 0}
-                    title={o.sold_count > 0 ? '주문이 있는 옵션은 지울 수 없어요' : undefined}
-                    onClick={() => setOptions((list) => list.filter((_, j) => j !== i))}
-                  >
-                    ✕
-                  </button>
+                <div className="flex justify-end">
+                  <RowControls
+                    horizontal
+                    index={i}
+                    count={options.length}
+                    label={`옵션 ${o.name || i + 1}`}
+                    onMove={(d) => setOptions((list) => moveItem(list, i, d))}
+                    onRemove={() => setOptions((list) => list.filter((_, j) => j !== i))}
+                    removeDisabledReason={o.sold_count > 0 ? '주문이 있는 옵션은 지울 수 없어요' : undefined}
+                  />
                 </div>
               </div>
             ))}
           </div>
         )}
-        <button
-          type="button"
-          className="mt-4 rounded-2xl border-2 border-dashed border-line px-4 py-2 text-sm font-bold text-ink-soft hover:border-ink"
+        <AddItemButton
+          className="mt-4"
           disabled={options.length >= 30}
           onClick={() => setOptions((list) => [...list, { name: '', stock_total: 5, sold_count: 0 }])}
         >
           + 옵션 추가
-        </button>
+        </AddItemButton>
       </div>
 
       <div className="card mt-4 grid gap-5 p-6 sm:grid-cols-2">

@@ -75,9 +75,9 @@ export async function adminBulkSetLimit(ids: string[], maxPerChild: number) {
 
 // 카테고리 -------------------------------------------------------------
 export async function adminCreateCategory(name: string, sort_order: number): Promise<Category> {
-  return check(await requireSupabase().from('categories').insert({ name, sort_order }).select('id, name, sort_order').single())
+  return check(await requireSupabase().from('categories').insert({ name, sort_order }).select('id, name, sort_order, max_per_child').single())
 }
-export async function adminUpdateCategory(id: number, patch: Partial<Pick<Category, 'name' | 'sort_order'>>) {
+export async function adminUpdateCategory(id: number, patch: Partial<Pick<Category, 'name' | 'sort_order' | 'max_per_child'>>) {
   check(await requireSupabase().from('categories').update(patch).eq('id', id))
 }
 export async function adminDeleteCategory(id: number) {

@@ -6,8 +6,11 @@ export const PRODUCT_BUCKET = 'product-images'
 export const RECORD_BUCKET = 'play-records'
 export const SITE_BUCKET = 'site-assets'
 
+/** 저장소 경로가 아니라 이미 완성된 주소인지 (예시 사진 · 미리보기 등) */
+const isFullUrl = (path: string) => /^(https?:|data:|blob:|\/)/.test(path)
+
 function publicUrl(bucket: string, path: string): string {
-  if (/^(https?:|data:|blob:|\/)/.test(path)) return path
+  if (isFullUrl(path)) return path
   if (!supabase) return ''
   return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl
 }
@@ -94,6 +97,6 @@ export async function uploadImage(bucket: string, folder: string, file: File): P
 
 export async function removeImages(bucket: string, paths: string[]) {
   if (!supabase || paths.length === 0) return
-  const own = paths.filter((p) => !/^(https?:|data:|blob:|\/)/.test(p))
+  const own = paths.filter((p) => !isFullUrl(p))
   if (own.length) await supabase.storage.from(bucket).remove(own)
 }

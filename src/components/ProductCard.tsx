@@ -1,12 +1,14 @@
 import { Link } from 'react-router-dom'
 import { isSoldOut, remainingStock, type Product } from '../lib/types'
 import { won } from '../lib/format'
+import { useSite } from '../lib/site'
 import { ProductImage } from './ProductImage'
 import { SoldOutOverlay } from './SoldOut'
 
 export function ProductCard({ product, categoryName }: { product: Product; categoryName?: string }) {
   const soldOut = isSoldOut(product)
   const left = remainingStock(product)
+  const { showStock } = useSite().settings
   return (
     <Link to={`/market/${product.id}`} className="group block animate-rise focus-visible:rounded-3xl">
       <div className="relative aspect-square overflow-hidden rounded-3xl border border-line bg-white">
@@ -19,7 +21,7 @@ export function ProductCard({ product, categoryName }: { product: Product; categ
         {soldOut && <SoldOutOverlay />}
         <div className="absolute left-3 top-3 flex gap-1.5">
           {product.is_featured && !soldOut && <span className="badge bg-sun text-ink">추천</span>}
-          {!soldOut && left <= 5 && <span className="badge bg-ink text-white">{left}개 남음</span>}
+          {showStock && !soldOut && left <= 5 && <span className="badge bg-ink text-white">{left}개 남음</span>}
         </div>
       </div>
       <div className="px-1 pt-3">

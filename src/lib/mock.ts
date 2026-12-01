@@ -2,10 +2,10 @@ import type { Category, PlayRecord, Product } from './types'
 
 // Supabase 미연결(데모 모드)일 때만 사용하는 임시 데이터
 export const MOCK_CATEGORIES: Category[] = [
-  { id: 1, name: '그림·엽서', sort_order: 1 },
-  { id: 2, name: '문구', sort_order: 2 },
-  { id: 3, name: '생활', sort_order: 3 },
-  { id: 4, name: '놀잇감', sort_order: 4 },
+  { id: 1, name: '그림·엽서', sort_order: 1, max_per_child: null },
+  { id: 2, name: '문구', sort_order: 2, max_per_child: 1 },
+  { id: 3, name: '생활', sort_order: 3, max_per_child: null },
+  { id: 4, name: '놀잇감', sort_order: 4, max_per_child: null },
 ]
 
 const p = (

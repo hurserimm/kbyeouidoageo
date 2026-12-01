@@ -18,7 +18,7 @@ export async function fetchCategories(): Promise<Category[]> {
   if (IS_DEMO) return MOCK_CATEGORIES
   const { data, error } = await requireSupabase()
     .from('categories')
-    .select('id, name, sort_order')
+    .select('id, name, sort_order, max_per_child')
     .order('sort_order')
     .order('id')
   if (error) throw toAppError(error)
@@ -128,6 +128,15 @@ function demoPlaceOrder(input: PlaceOrderInput): OrderSummary {
     if (remainingStock(p) < qty) throw new AppError('OUT_OF_STOCK', p.name, String(remainingStock(p)))
     const prev = demoOrdered.get(`${key}|${p.id}`) ?? 0
     if (prev + qty > p.max_per_child) throw new AppError('LIMIT_EXCEEDED', p.name, String(Math.max(p.max_per_child - prev, 0)))
+  }
+  // 카테고리별 1인 제한 (이전 주문 포함)
+  for (const c of MOCK_CATEGORIES) {
+    if (c.max_per_child === null) continue
+    const ids = demoProducts.filter((x) => x.category_id === c.id).map((x) => x.id)
+    const now = input.items.filter((it) => ids.includes(it.product_id)).reduce((s, it) => s + it.quantity, 0)
+    if (now === 0) continue
+    const prev = ids.reduce((s, id) => s + (demoOrdered.get(`${key}|${id}`) ?? 0), 0)
+    if (prev + now > c.max_per_child) throw new AppError('CATEGORY_LIMIT_EXCEEDED', c.name, String(Math.max(c.max_per_child - prev, 0)))
   }
   for (const it of input.items) {
     const p = demoProducts.find((x) => x.id === it.product_id)!

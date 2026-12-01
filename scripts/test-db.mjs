@@ -458,5 +458,51 @@ await test('페이지 주소는 영문 소문자 · 숫자 · - 만, 겹치면 �
   assert.equal(d.rows.length, 1)
 })
 
+console.log('\n[카테고리별 1인 구매 제한]')
+await db.exec(`
+  insert into public.categories (name, sort_order) values ('제한카테고리', 99);
+  insert into public.products (name, is_published, stock_total, max_per_child, category_id)
+    select '제한A', true, 10, 5, id from public.categories where name = '제한카테고리';
+  insert into public.products (name, is_published, stock_total, max_per_child, category_id)
+    select '제한B', true, 10, 5, id from public.categories where name = '제한카테고리';
+`)
+const limA = await product('제한A')
+const limB = await product('제한B')
+const catId = limA.category_id
+await test('보호자 / 관리자 아닌 교사는 카테고리 제한을 바꿀 수 없음', async () => {
+  await rejects(anon(`update public.categories set max_per_child = 99`), /permission denied/)
+  const t = await teacher(`update public.categories set max_per_child = 99 returning id`)
+  assert.equal(t.rows.length, 0)
+  await rejects(admin(`update public.categories set max_per_child = 0 where id = $1`, [catId]), /check constraint/)
+})
+await test('제한 없으면 상품별 제한만 적용', async () => {
+  const o = await orderLines([{ product_id: limA.id, quantity: 3 }, { product_id: limB.id, quantity: 3 }], { child_name: '카테고리0' })
+  assert.ok(o.order_no)
+})
+await test('카테고리 제한: 같은 카테고리 상품을 합쳐서 계산 (이전 주문 포함, 취소 제외)', async () => {
+  await admin(`update public.categories set max_per_child = 3 where id = $1`, [catId])
+  const c = await anon(`select max_per_child from public.categories where id = $1`, [catId])
+  assert.equal(c.rows[0].max_per_child, 3)
+  // 한 주문 안에서 A 2 + B 2 = 4 > 3
+  await rejects(orderLines([{ product_id: limA.id, quantity: 2 }, { product_id: limB.id, quantity: 2 }], { child_name: '카테고리1' }), /CATEGORY_LIMIT_EXCEEDED/)
+  // A 2 주문 후 B 2 → 이전 주문 포함 4 > 3, 남은 1개
+  const first = await orderLines([{ product_id: limA.id, quantity: 2 }], { child_name: '카테고리1' })
+  const err = await rejects(orderLines([{ product_id: limB.id, quantity: 2 }], { child_name: '카테고리1' }), /CATEGORY_LIMIT_EXCEEDED/)
+  assert.equal(err.hint, '1') // 남은 수량 1개
+  await orderLines([{ product_id: limB.id, quantity: 1 }], { child_name: '카테고리1' })
+  // 다른 유아는 따로 계산
+  await orderLines([{ product_id: limB.id, quantity: 3 }], { child_name: '카테고리2' })
+  // 취소하면 다시 주문 가능
+  const id = (await db.query(`select id from public.orders where order_no = $1`, [first.order_no])).rows[0].id
+  await admin(`select public.admin_set_order_status($1, 'cancelled')`, [id])
+  await orderLines([{ product_id: limA.id, quantity: 2 }], { child_name: '카테고리1' })
+  // 실패한 주문은 재고를 쓰지 않음
+  assert.equal((await product('제한A')).sold_count, 3 + 2)
+})
+await test('카테고리 제한을 비우면 다시 제한 없음', async () => {
+  await admin(`update public.categories set max_per_child = null where id = $1`, [catId])
+  await orderLines([{ product_id: limA.id, quantity: 2 }], { child_name: '카테고리1' })
+})
+
 console.log(`\n모든 테스트 통과 (${passed}개)`)
 await db.close()

@@ -14,11 +14,13 @@ import {
   type SiteSettings,
   type TitleBody,
 } from '../../lib/siteSettings'
-import { cx } from '../../lib/format'
-import { Alert, ErrorBox, Loading } from '../../components/States'
+import { cx, moveItem } from '../../lib/format'
+import { Toggle } from '../../components/Toggle'
+import { ErrorBox, Loading } from '../../components/States'
 import { ImageListEditor } from './ImageListEditor'
 import { LinkListEditor } from './LinkEditors'
-import { adminListPages, type CustomPage } from '../../lib/pages'
+import { adminListPages, isValidLinkTarget, type CustomPage } from '../../lib/pages'
+import { AddItemButton, RowControls, SqlMissing } from './ListControls'
 
 type K = keyof SiteSettings
 type TextKey = { [P in K]: SiteSettings[P] extends string ? P : never }[K]
@@ -58,7 +60,7 @@ const SECTIONS: { id: string; title: string; keys: K[] }[] = [
     title: '이런 물건을 팔아요! (구경용)',
     keys: ['showcaseEyebrow', 'showcaseTitle', 'showcaseDescription', 'showcaseBadge', 'showcaseItems', 'showcaseDetailNote'],
   },
-  { id: 'market', title: '상품 · 품절 표시', keys: ['marketTitle', 'marketDescription', 'marketImage', 'limitNote', 'soldOutLabel', 'soldOutImage', 'soldOutButton'] },
+  { id: 'market', title: '상품 · 품절 표시', keys: ['marketTitle', 'marketDescription', 'marketImage', 'showStock', 'limitNote', 'soldOutLabel', 'soldOutImage', 'soldOutButton'] },
   { id: 'about', title: 'ABOUT 화면', keys: ['aboutTitle', 'aboutIntro', 'aboutImage', 'aboutStepsTitle', 'aboutSteps', 'aboutInfoTitle', 'aboutInfo'] },
   { id: 'etc', title: '주문 완료 · 푸터 · 놀이기록', keys: ['orderCompleteTitle', 'orderCompleteMessage', 'orderCompleteImage', 'footerTagline', 'footerNote', 'footerImage', 'recordsTitle', 'recordsDescription', 'recordsImage'] },
 ]
@@ -134,9 +136,7 @@ export default function AdminSettings() {
       <div className="mx-auto max-w-2xl">
         <h1 className="font-display text-3xl">사이트 설정</h1>
         <div className="mt-6">
-          <Alert>
-            사이트 설정 테이블이 아직 없어요. Supabase SQL Editor에서 <b>supabase/migrations/20261117000000_site_settings.sql</b>을 실행해 주세요.
-          </Alert>
+          <SqlMissing what="사이트 설정" file="20261117000000_site_settings.sql" />
         </div>
         <ErrorBox error={loadError} />
       </div>
@@ -202,21 +202,12 @@ export default function AdminSettings() {
                   <textarea className="field min-h-11 py-2" rows={k === 'aboutSteps' ? 2 : 1} placeholder={b} value={rec[kb]} maxLength={1000}
                     onChange={(e) => update(list.map((x, j) => (j === i ? { ...x, [kb]: e.target.value } : x)))} />
                 </div>
-                <div className="flex flex-col gap-1">
-                  <button type="button" className="rounded-full px-2 py-1 text-sm hover:bg-white disabled:opacity-30" disabled={i === 0} aria-label="위로"
-                    onClick={() => { const n = [...list]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; update(n) }}>↑</button>
-                  <button type="button" className="rounded-full px-2 py-1 text-sm hover:bg-white disabled:opacity-30" disabled={i === list.length - 1} aria-label="아래로"
-                    onClick={() => { const n = [...list]; [n[i + 1], n[i]] = [n[i], n[i + 1]]; update(n) }}>↓</button>
-                  <button type="button" className="rounded-full px-2 py-1 text-sm text-berry hover:bg-white" aria-label="삭제"
-                    onClick={() => update(list.filter((_, j) => j !== i))}>✕</button>
-                </div>
+                <RowControls index={i} count={list.length} label={`${label} ${i + 1}`}
+                  onMove={(d) => update(moveItem(list, i, d))} onRemove={() => update(list.filter((_, j) => j !== i))} />
               </div>
             )
           })}
-          <button type="button" className="rounded-2xl border-2 border-dashed border-line px-4 py-2 text-sm font-bold text-ink-soft hover:border-ink"
-            onClick={() => update([...list, { [ka]: '', [kb]: '' } as unknown as LabelValue])}>
-            + 항목 추가
-          </button>
+          <AddItemButton onClick={() => update([...list, { [ka]: '', [kb]: '' } as unknown as LabelValue])}>+ 항목 추가</AddItemButton>
         </div>
       </Field>
     )
@@ -236,11 +227,6 @@ export default function AdminSettings() {
     const list = form[k]
     const update = (next: ShowcaseItem[]) => set(k, next)
     const change = (i: number, patch: Partial<ShowcaseItem>) => update(list.map((x, j) => (j === i ? { ...x, ...patch } : x)))
-    const move = (i: number, d: number) => {
-      const n = [...list]
-      ;[n[i], n[i + d]] = [n[i + d], n[i]]
-      update(n)
-    }
     return (
       <Field key={k} label={o.label} hint={o.hint}>
         <div className="space-y-3">
@@ -281,19 +267,14 @@ export default function AdminSettings() {
                   </details>
                 )}
               </div>
-              <div className="flex flex-col gap-1">
-                <button type="button" className="rounded-full px-2 py-1 text-sm hover:bg-white disabled:opacity-30" disabled={i === 0} aria-label="위로" onClick={() => move(i, -1)}>↑</button>
-                <button type="button" className="rounded-full px-2 py-1 text-sm hover:bg-white disabled:opacity-30" disabled={i === list.length - 1} aria-label="아래로" onClick={() => move(i, 1)}>↓</button>
-                <button type="button" className="rounded-full px-2 py-1 text-sm text-berry hover:bg-white" aria-label="삭제"
-                  onClick={() => update(list.filter((_, j) => j !== i))}>✕</button>
-              </div>
+              <RowControls index={i} count={list.length} label={`${o.noun} ${it.title || i + 1}`}
+                onMove={(d) => update(moveItem(list, i, d))} onRemove={() => update(list.filter((_, j) => j !== i))} />
             </div>
           ))}
-          <button type="button" className="rounded-2xl border-2 border-dashed border-line px-4 py-2 text-sm font-bold text-ink-soft hover:border-ink"
-            disabled={list.length >= 40}
+          <AddItemButton disabled={list.length >= 40}
             onClick={() => update([...list, { id: newItemId(), title: '', body: '', image: null, images: [], detail: '' }])}>
             + {o.noun} 추가
-          </button>
+          </AddItemButton>
         </div>
       </Field>
     )
@@ -349,10 +330,7 @@ export default function AdminSettings() {
                     </span>
                     {!x.visible && <span className="badge bg-line text-ink-soft">숨김</span>}
                   </label>
-                  <button type="button" className="rounded-full px-2 py-1 text-sm hover:bg-white disabled:opacity-30" disabled={i === 0} aria-label={`${HOME_SECTION_LABEL[x.id]} 위로`}
-                    onClick={() => { const n = [...list]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; update(n) }}>↑</button>
-                  <button type="button" className="rounded-full px-2 py-1 text-sm hover:bg-white disabled:opacity-30" disabled={i === list.length - 1} aria-label={`${HOME_SECTION_LABEL[x.id]} 아래로`}
-                    onClick={() => { const n = [...list]; [n[i + 1], n[i]] = [n[i], n[i + 1]]; update(n) }}>↓</button>
+                  <RowControls horizontal index={i} count={list.length} label={HOME_SECTION_LABEL[x.id]} onMove={(d) => update(moveItem(list, i, d))} />
                 </div>
               ))}
             </div>
@@ -391,6 +369,15 @@ export default function AdminSettings() {
       case 'marketTitle': return text(k, 'MARKET 제목')
       case 'marketDescription': return text(k, 'MARKET 설명', { multiline: true })
       case 'limitNote': return text(k, '상품 상세 구매 제한 안내', { multiline: true })
+      case 'showStock':
+        return (
+          <Field key={k} label="남은 수량(재고) 보여 주기" hint="끄면 보호자 화면에서 '○개 남음' · '남은 수량'이 보이지 않아요. 품절 표시는 그대로 보여요. (관리자 화면에서는 항상 보여요)">
+            <div className="flex items-center justify-between rounded-2xl bg-cream px-4 py-3">
+              <span className="font-bold">{form.showStock ? '보호자에게 남은 수량을 보여 줘요' : '보호자에게 남은 수량을 숨겨요'}</span>
+              <Toggle on={form.showStock} onChange={(v) => set('showStock', v)} label="남은 수량 보여 주기" />
+            </div>
+          </Field>
+        )
       case 'soldOutLabel': return text(k, '품절 표시 글자', { hint: '품절 이미지가 없을 때 빨간 배지에 보여요.' })
       case 'soldOutImage': return image(k, '품절 이미지', '품절 상품 사진 위에 겹쳐 보여요. 투명 배경 PNG 추천.')
       case 'soldOutButton': return text(k, '품절 상품 버튼 문구')
@@ -450,7 +437,7 @@ export default function AdminSettings() {
   const onSave = async () => {
     setMsg(null)
     const links = [...form.navItems, ...form.heroButtons, ...form.footerLinks].filter((l) => l.label.trim())
-    const bad = links.find((l) => !/^(\/(?!\/)|https?:\/\/.+)/i.test(l.to.trim()))
+    const bad = links.find((l) => !isValidLinkTarget(l.to))
     if (bad) {
       setMsg({ tone: 'error', text: `‘${bad.label}’이(가) 갈 다른 사이트 주소를 https:// 로 시작하게 적어 주세요.` })
       return

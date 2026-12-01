@@ -13,6 +13,8 @@ export interface Category {
   id: number
   name: string
   sort_order: number
+  /** 유아 1명당 이 카테고리 상품을 합쳐서 최대 몇 개 (null = 제한 없음) */
+  max_per_child: number | null
 }
 
 export interface Product {

@@ -30,7 +30,7 @@ src/pages/admin/       관리자 (/admin)
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm run test:db    # DB 로직 테스트 (44개)
+npm run test:db    # DB 로직 테스트 (48개)
 npm run build
 ```
 
@@ -45,6 +45,7 @@ npm run build
    - `20261124000000_delete_orders.sql` (관리자 주문 선택 삭제 · 전체 초기화)
    - `20261125000000_product_options.sql` (상품 옵션 · 옵션별 재고 · 상세페이지 사진)
    - `20261126000000_custom_pages.sql` (관리자가 직접 만드는 페이지)
+   - `20261201000000_category_limits.sql` (카테고리별 1인 구매 제한)
    - (선택) 예시 상품이 필요하면 `supabase/seed.sql`도 같은 방법으로 실행합니다.
 3. **교사 계정 만들기**: Authentication → Users → **Add user → Create new user**
    - 이메일과 비밀번호를 입력하고 *Auto Confirm User*를 체크합니다.

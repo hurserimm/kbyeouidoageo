@@ -22,3 +22,12 @@ export function uuid(): string {
   const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('')
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`
 }
+
+/** 목록에서 i번째 항목을 d(-1 위로 / +1 아래로)만큼 옮긴 새 목록 */
+export function moveItem<T>(list: T[], i: number, d: number): T[] {
+  const j = i + d
+  if (j < 0 || j >= list.length) return list
+  const next = [...list]
+  ;[next[i], next[j]] = [next[j], next[i]]
+  return next
+}

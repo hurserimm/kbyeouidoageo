@@ -26,6 +26,9 @@ export const BUILTIN_TARGETS: { to: string; label: string }[] = [
 ]
 
 export const isExternal = (to: string) => /^https?:\/\//i.test(to.trim())
+/** 저장해도 되는 주소인지: 사이트 안 주소(/...) 또는 https://... (관리자 입력 검사용) */
+export const isValidLinkTarget = (to: string) => /^(\/(?!\/)|https?:\/\/.+)/i.test((to ?? '').trim())
+
 /** 안전한 주소만 허용 (javascript: 등 차단) */
 export const safeTo = (to: string) => {
   const t = (to ?? '').trim()

@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { fetchProducts } from '../lib/api'
+import { fetchCategories, fetchProducts } from '../lib/api'
 import { useCart } from '../lib/cart'
 import { won } from '../lib/format'
 import { buildRows } from '../lib/cartRows'
@@ -16,8 +16,9 @@ export default function Cart() {
   const { settings } = useSite()
   const navigate = useNavigate()
   const { data: products, loading, error, reload } = useAsync(fetchProducts)
+  const categories = useAsync(fetchCategories)
 
-  const { rows, missing } = buildRows(cart.lines, products ?? [])
+  const { rows, missing } = buildRows(cart.lines, products ?? [], categories.data ?? [], settings.showStock)
 
   // 판매 중지/삭제된 상품은 장바구니에서 자동으로 제거
   useEffect(() => {
@@ -104,7 +105,7 @@ export default function Cart() {
                         {r.problem}
                         {r.max > 0 && (
                           <button type="button" className="ml-2 underline" onClick={() => cart.setQuantity(r.key, r.max)}>
-                            {r.max}개로 맞추기
+                            {settings.showStock ? `${r.max}개로 맞추기` : '주문 가능한 만큼으로 맞추기'}
                           </button>
                         )}
                       </span>
