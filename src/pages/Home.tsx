@@ -13,6 +13,7 @@ import { ErrorBox, Loading } from '../components/States'
 import { Lines } from '../components/Lines'
 import { Showcase } from '../components/Showcase'
 import { BookQuotes } from '../components/BookQuotes'
+import { CheersPreview } from '../components/CheerList'
 import { SiteImage } from '../components/SiteImage'
 
 const v = (name: string) => ({ fill: `var(--color-${name})` })
@@ -117,6 +118,8 @@ export default function Home() {
     ),
 
     quotes: (first) => <BookQuotes key="quotes" className={first ? 'mt-16' : 'mt-24'} />,
+
+    cheers: (first) => <CheersPreview key="cheers" className={first ? 'mt-16' : 'mt-24'} />,
 
     showcase: (first) => <Showcase key="showcase" className={first ? 'mt-16' : 'mt-24'} />,
 

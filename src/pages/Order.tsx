@@ -10,6 +10,8 @@ import { cx, uuid, won } from '../lib/format'
 import { rememberOrder } from '../lib/myOrders'
 import { CLASS_NAMES, type ClassName } from '../lib/types'
 import { useAsync } from '../lib/useAsync'
+import { addCheer } from '../lib/cheers'
+import { CheerDialog, type CheerInput } from '../components/CheerDialog'
 import { PrivacyNotice } from '../components/PrivacyNotice'
 import { Alert, ErrorBox, Loading } from '../components/States'
 
@@ -27,6 +29,7 @@ export default function Order() {
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [touched, setTouched] = useState(false)
+  const [asking, setAsking] = useState(false)
 
   // 같은 주문 내용에 대해서는 같은 요청 ID 사용 → 버튼 연타/재시도 시 중복 주문 방지
   const signature = useMemo(
@@ -63,10 +66,17 @@ export default function Order() {
     setSubmitError(null)
   }
 
-  const onSubmit = async (e: FormEvent) => {
+  // '주문 확정' → 입력 확인 후 응원의 말 창 열기 (실제 주문은 창에서 고른 뒤)
+  const onSubmit = (e: FormEvent) => {
     e.preventDefault()
     setTouched(true)
     if (!valid || submitting || !className) return
+    setSubmitError(null)
+    setAsking(true)
+  }
+
+  const placeWithCheer = async (cheer: CheerInput | null) => {
+    if (!className || submitting) return
     setSubmitting(true)
     setSubmitError(null)
     try {
@@ -79,9 +89,20 @@ export default function Order() {
         privacyConsent: consent,
       })
       if (!order.demo) rememberOrder(order.order_no)
+      // 응원 저장은 주문과 별개: 실패해도 주문은 그대로 완료
+      let cheerResult: 'saved' | 'failed' | undefined
+      if (cheer) {
+        try {
+          await addCheer(order.order_no, pin, cheer.nickname, cheer.message)
+          cheerResult = 'saved'
+        } catch {
+          cheerResult = 'failed'
+        }
+      }
       cart.clear()
-      navigate('/order/complete', { replace: true, state: { order } })
+      navigate('/order/complete', { replace: true, state: { order, cheer: cheerResult } })
     } catch (err) {
+      setAsking(false)
       setSubmitError(errorMessage(err))
       setSubmitting(false)
       reload()
@@ -223,6 +244,9 @@ export default function Order() {
           {submitting ? '주문을 보내는 중…' : '주문 확정'}
         </button>
       </div>
+
+      {/* 주문 확정 전: 응원의 말 남길지 묻기 (선택) */}
+      {asking && <CheerDialog submitting={submitting} onConfirm={placeWithCheer} onClose={() => setAsking(false)} />}
     </form>
   )
 }

@@ -23,6 +23,8 @@ src/pages/admin/       관리자 (/admin)
 | `/admin` | 교사 관리자 (Supabase Auth 로그인 + DB 관리자 권한) |
 | `/admin/settings` | 사이트 설정: 모든 화면 문구 · 이미지 · 색상 · 글꼴, 메뉴 · 버튼 · 홈 화면 칸 순서 |
 | `/admin/pages` | 관리자가 직접 만드는 페이지 (제목 · 글 · 사진 · 버튼 블록) |
+| `/cheers` | 응원의 말 게시판 (교사가 공개한 글만) |
+| `/admin/cheers` | 응원의 말 공개 · 비공개 관리 |
 | `/p/:주소` | 관리자가 만든 페이지 (공개한 것만) |
 
 ## 실행
@@ -30,7 +32,7 @@ src/pages/admin/       관리자 (/admin)
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm run test:db    # DB 로직 테스트 (48개)
+npm run test:db    # DB 로직 테스트 (51개)
 npm run build
 ```
 
@@ -46,6 +48,7 @@ npm run build
    - `20261125000000_product_options.sql` (상품 옵션 · 옵션별 재고 · 상세페이지 사진)
    - `20261126000000_custom_pages.sql` (관리자가 직접 만드는 페이지)
    - `20261201000000_category_limits.sql` (카테고리별 1인 구매 제한)
+   - `20261202000000_cheers.sql` (보호자 응원의 말 · 교사 공개 관리)
    - (선택) 예시 상품이 필요하면 `supabase/seed.sql`도 같은 방법으로 실행합니다.
 3. **교사 계정 만들기**: Authentication → Users → **Add user → Create new user**
    - 이메일과 비밀번호를 입력하고 *Auto Confirm User*를 체크합니다.

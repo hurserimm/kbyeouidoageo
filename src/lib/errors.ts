@@ -59,6 +59,12 @@ export function errorMessage(err: unknown): string {
       return `옵션 ${name}은(는) 이미 ${e.hint ?? ''}개 주문되어 그보다 적게 할 수 없어요.`
     case 'DUPLICATE_OPTION':
       return '같은 이름의 옵션이 있어요. 옵션 이름을 서로 다르게 적어 주세요.'
+    case 'INVALID_NICKNAME':
+      return '닉네임을 1~20자로 적어 주세요.'
+    case 'INVALID_MESSAGE':
+      return '응원의 말을 1~300자로 적어 주세요.'
+    case 'CHEER_EXISTS':
+      return '이 주문으로는 이미 응원의 말을 남겼어요.'
     case 'DUPLICATE_SLUG':
       return '같은 주소를 쓰는 페이지가 이미 있어요. 다른 주소를 적어 주세요.'
     case 'INVALID_SLUG':

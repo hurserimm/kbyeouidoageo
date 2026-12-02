@@ -32,7 +32,7 @@ export interface ShowcaseItem {
 export const newItemId = () => Math.random().toString(36).slice(2, 10)
 
 /** 홈 화면 칸 (맨 위 큰 제목 영역 아래에 이 순서대로) */
-export type HomeSectionId = 'info' | 'pick' | 'quotes' | 'showcase' | 'intro'
+export type HomeSectionId = 'info' | 'pick' | 'quotes' | 'cheers' | 'showcase' | 'intro'
 export interface HomeSection {
   id: HomeSectionId
   visible: boolean
@@ -43,6 +43,7 @@ export const HOME_SECTION_LABEL: Record<HomeSectionId, string> = {
   quotes: '책 명언 사진',
   showcase: '이런 물건을 팔아요! (구경용)',
   intro: '소개 박스',
+  cheers: '응원의 말 (최근 글)',
 }
 const HOME_SECTION_IDS = Object.keys(HOME_SECTION_LABEL) as HomeSectionId[]
 
@@ -79,6 +80,13 @@ export interface SiteSettings {
   quotesTitle: string
   quotesDescription: string
   quoteItems: ShowcaseItem[]
+  // 응원의 말 (보호자가 주문할 때 닉네임으로 남기는 글)
+  cheersEyebrow: string
+  cheersTitle: string
+  cheersDescription: string
+  cheerPromptTitle: string
+  cheerPromptBody: string
+  cheerThanks: string
   // 이런 물건을 팔아요! (구경용, 주문 불가)
   showcaseEyebrow: string
   showcaseTitle: string
@@ -161,6 +169,13 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   quotesTitle: '우리가 만든 책 명언',
   quotesDescription: '책을 읽고 마음에 남은 문장을 아이들이 직접 골라 적고 꾸몄어요.',
   quoteItems: [],
+  cheersEyebrow: 'CHEERS',
+  cheersTitle: '응원의 말',
+  cheersDescription: '물건값 대신 가족들이 아이들에게 보내 준 응원이에요.',
+  cheerPromptTitle: '아이들에게 응원의 말을 남겨 주시겠어요?',
+  cheerPromptBody:
+    '돈을 내는 대신, 물건을 만든 아이들에게 짧은 응원의 말을 전해 주세요.\n실명 대신 닉네임으로 남기고, 선생님이 확인한 뒤 응원 게시판에 보여요. (선택)',
+  cheerThanks: '따뜻한 응원 고마워요! 선생님이 확인한 뒤 응원 게시판에 올라가요.',
   showcaseEyebrow: 'PREVIEW',
   showcaseTitle: '이런 물건을 팔아요!',
   showcaseDescription: '전시회에서 직접 만나 볼 수 있는 물건들이에요. 온라인 주문은 받지 않아요.',

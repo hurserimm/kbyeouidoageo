@@ -12,7 +12,9 @@ export default function OrderComplete() {
   const { settings } = useSite()
   const navigate = useNavigate()
   const cart = useCart()
-  const order = (useLocation().state as { order?: OrderSummary } | null)?.order
+  const state = useLocation().state as { order?: OrderSummary; cheer?: 'saved' | 'failed' } | null
+  const order = state?.order
+  const cheer = state?.cheer
 
   if (!order)
     return (
@@ -52,6 +54,17 @@ export default function OrderComplete() {
           {order.demo ? '데모 모드라 이 주문은 저장되지 않았어요.' : settings.orderCompleteMessage}
         </p>
       </div>
+
+      {cheer === 'saved' && (
+        <div className="mt-6 rounded-2xl bg-sun/40 px-5 py-4 text-center font-bold" role="status">
+          💌 <span className="whitespace-pre-line">{settings.cheerThanks}</span>
+        </div>
+      )}
+      {cheer === 'failed' && (
+        <div className="mt-6">
+          <Alert>주문은 접수됐지만 응원의 말을 저장하지 못했어요. 잠시 후 선생님께 직접 전해 주세요.</Alert>
+        </div>
+      )}
 
       <div className="mt-8">
         <OrderSummaryView order={order} />

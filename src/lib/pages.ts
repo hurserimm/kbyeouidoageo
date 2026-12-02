@@ -22,6 +22,7 @@ export const BUILTIN_TARGETS: { to: string; label: string }[] = [
   { to: '/about', label: 'ABOUT (전시회 소개)' },
   { to: '/cart', label: '장바구니' },
   { to: '/order/lookup', label: '주문 조회 · 취소' },
+  { to: '/cheers', label: '응원의 말 게시판' },
   { to: '/privacy', label: '개인정보 수집·이용 안내' },
 ]
 

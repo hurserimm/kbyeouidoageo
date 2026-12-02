@@ -504,5 +504,42 @@ await test('카테고리 제한을 비우면 다시 제한 없음', async () => 
   await orderLines([{ product_id: limA.id, quantity: 2 }], { child_name: '카테고리1' })
 })
 
+console.log('\n[응원의 말]')
+const cheer = (no, pin, nick, msg) =>
+  anon(`select public.add_cheer($1, $2, $3, $4) r`, [no, pin, nick, msg]).then((r) => r.rows[0].r)
+const cheerOrder = await order(postcard.id, 1, { child_name: '응원1', pin: '5555' })
+await test('주문번호 + 확인번호가 맞아야 응원을 남길 수 있음 (주문 1건당 1개)', async () => {
+  assert.equal((await cheer(cheerOrder.order_no, '0000', '하늘맘', '화이팅')).error, 'ORDER_NOT_FOUND')
+  assert.equal((await cheer('BG-NONE-NONE', '5555', '하늘맘', '화이팅')).error, 'ORDER_NOT_FOUND')
+  assert.equal((await cheer(cheerOrder.order_no, '5555', '  ', '화이팅')).error, 'INVALID_NICKNAME')
+  assert.equal((await cheer(cheerOrder.order_no, '5555', '하늘맘', 'x'.repeat(301))).error, 'INVALID_MESSAGE')
+  assert.equal((await cheer(cheerOrder.order_no, '5555', ' 하늘   맘 ', ' 멋진 가게 응원해요! ')).ok, true)
+  assert.equal((await cheer(cheerOrder.order_no, '5555', '또', '또')).error, 'CHEER_EXISTS')
+  const r = await db.query(`select nickname, message, is_published from public.cheers`)
+  assert.deepEqual(r.rows, [{ nickname: '하늘 맘', message: '멋진 가게 응원해요!', is_published: false }])
+})
+await test('공개 전에는 보호자에게 안 보이고, 관리자만 공개 · 삭제 가능', async () => {
+  assert.equal((await anon(`select id from public.cheers`)).rows.length, 0)
+  await rejects(anon(`insert into public.cheers (nickname, message) values ('a', 'b')`), /permission denied/)
+  await rejects(anon(`update public.cheers set is_published = true`), /permission denied/)
+  assert.equal((await teacher(`update public.cheers set is_published = true returning id`)).rows.length, 0)
+  await rejects(admin(`select order_id from public.cheers`), /permission denied/) // 누구의 글인지 관리자도 모름
+  const a = await admin(`select id from public.cheers`)
+  assert.equal(a.rows.length, 1)
+  await admin(`update public.cheers set is_published = true where id = $1`, [a.rows[0].id])
+  const pub = await anon(`select nickname, message from public.cheers`)
+  assert.equal(pub.rows[0].nickname, '하늘 맘')
+  await admin(`delete from public.cheers where id = $1`, [a.rows[0].id])
+  assert.equal((await anon(`select id from public.cheers`)).rows.length, 0)
+})
+await test('주문을 지워도 응원 글은 남음 (주문 연결만 끊김)', async () => {
+  const o = await order(postcard.id, 1, { child_name: '응원2', pin: '6666' })
+  assert.equal((await cheer(o.order_no, '6666', '익명', '고마워요')).ok, true)
+  const id = (await db.query(`select id from public.orders where order_no = $1`, [o.order_no])).rows[0].id
+  await admin(`select public.admin_delete_orders(array[$1]::uuid[])`, [id])
+  const r = await db.query(`select order_id, nickname from public.cheers where nickname = '익명'`)
+  assert.deepEqual(r.rows, [{ order_id: null, nickname: '익명' }])
+})
+
 console.log(`\n모든 테스트 통과 (${passed}개)`)
 await db.close()

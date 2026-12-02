@@ -94,6 +94,11 @@ for (const t of ['categories', 'products', 'play_records']) {
   if (error) fail(`카테고리 1인 제한 확인 실패: ${error.message}`, 'SQL Editor 에서 supabase/migrations/20261201000000_category_limits.sql 을 실행하세요.')
   else ok('카테고리별 1인 구매 제한 (categories.max_per_child) 설치됨')
 }
+{
+  const { error } = await sb.from('cheers').select('id').limit(1)
+  if (error) fail(`응원의 말(cheers) 확인 실패: ${error.message}`, 'SQL Editor 에서 supabase/migrations/20261202000000_cheers.sql 을 실행하세요.')
+  else ok('응원의 말 (cheers) 설치됨')
+}
 
 console.log('\n[4] 보안 규칙 (비로그인 보호자 기준)')
 if (schemaMissing) {

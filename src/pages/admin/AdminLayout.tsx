@@ -85,6 +85,7 @@ const TABS = [
   ['/admin/products', '상품', false],
   ['/admin/categories', '카테고리', false],
   ['/admin/records', '놀이기록', false],
+  ['/admin/cheers', '응원', false],
   ['/admin/pages', '페이지', false],
   ['/admin/settings', '사이트 설정', false],
   ['/admin/privacy', '개인정보', false],

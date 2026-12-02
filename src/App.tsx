@@ -13,8 +13,10 @@ import OrderLookup from './pages/OrderLookup'
 import About from './pages/About'
 import Privacy from './pages/Privacy'
 import ShowcaseDetail from './pages/ShowcaseDetail'
+import Cheers from './pages/Cheers'
 
 const CustomPage = lazy(() => import('./pages/CustomPage'))
+const AdminCheers = lazy(() => import('./pages/admin/AdminCheers'))
 const AdminPages = lazy(() => import('./pages/admin/AdminPages'))
 const AdminPageEdit = lazy(() => import('./pages/admin/AdminPageEdit'))
 const PlayRecords = lazy(() => import('./pages/PlayRecords'))
@@ -55,6 +57,7 @@ export default function App() {
           <Route path="privacy" element={<Privacy />} />
           <Route path="p/:slug" element={<CustomPage />} />
           <Route path="showcase/:id" element={<ShowcaseDetail />} />
+          <Route path="cheers" element={<Cheers />} />
           <Route path={PLAY_RECORDS_PATH.slice(1)} element={<PlayRecords />} />
           <Route path="*" element={<NotFound />} />
         </Route>
@@ -70,6 +73,7 @@ export default function App() {
           <Route path="records/:id" element={<AdminRecordEdit key="edit" />} />
           <Route path="settings" element={<AdminSettings />} />
           <Route path="pages" element={<AdminPages />} />
+          <Route path="cheers" element={<AdminCheers />} />
           <Route path="pages/new" element={<AdminPageEdit />} />
           <Route path="pages/:id" element={<AdminPageEdit key="edit" />} />
           <Route path="privacy" element={<AdminPrivacy />} />

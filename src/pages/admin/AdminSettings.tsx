@@ -54,6 +54,7 @@ const SECTIONS: { id: string; title: string; keys: K[] }[] = [
     title: '홈 화면',
     keys: ['heroImage', 'heroBadge', 'heroTitle', 'heroDescription', 'infoItems', 'pickEyebrow', 'pickTitle', 'pickButtonLabel', 'introTitle', 'introBody', 'introImage', 'introLinkLabel'],
   },
+  { id: 'cheers', title: '응원의 말 (주문할 때 남기는 글)', keys: ['cheerPromptTitle', 'cheerPromptBody', 'cheerThanks', 'cheersEyebrow', 'cheersTitle', 'cheersDescription'] },
   { id: 'quotes', title: '책 명언 (아이들이 만든 사진 모음)', keys: ['quotesEyebrow', 'quotesTitle', 'quotesDescription', 'quoteItems'] },
   {
     id: 'showcase',
@@ -354,6 +355,12 @@ export default function AdminSettings() {
       case 'showcaseBadge': return text(k, '사진 위 작은 표시', { hint: '예) 구경해요, 전시만 해요. 비워 두면 표시하지 않아요.' })
       case 'showcaseItems': return showcaseList()
       case 'showcaseDetailNote': return text(k, '상세페이지 안내 문구', { multiline: true, hint: '구경용 물건 상세페이지에서 장바구니 버튼 대신 보이는 안내예요.' })
+      case 'cheerPromptTitle': return text(k, '주문 확정 때 묻는 창 제목', { hint: '버튼은 [응원의 말 작성하기] / [다음에 할게요] 로 고정이에요.' })
+      case 'cheerPromptBody': return text(k, '묻는 창 설명', { multiline: true })
+      case 'cheerThanks': return text(k, '응원을 남긴 뒤 주문 완료 화면 인사', { multiline: true })
+      case 'cheersEyebrow': return text(k, '응원 게시판 작은 제목')
+      case 'cheersTitle': return text(k, '응원 게시판 제목', { hint: '응원 게시판(/cheers)과 홈 화면 응원 칸 제목이에요. 글 공개 · 비공개는 관리자 → 응원 탭에서 해요.' })
+      case 'cheersDescription': return text(k, '응원 게시판 설명', { multiline: true })
       case 'quotesEyebrow': return text(k, '작은 제목')
       case 'quotesTitle': return text(k, '제목')
       case 'quotesDescription': return text(k, '설명', { multiline: true })
